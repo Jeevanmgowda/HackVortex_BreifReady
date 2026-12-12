@@ -62,4 +62,29 @@ describe("POST /api/review", () => {
     const json = await res.json();
     expect(json.error).toBe("invalid_input");
   });
+  it("returns 413 before parsing when the body is over 64 KB", async () => {
+    const req = new Request("http://localhost/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "a".repeat(70_000), mode: "rules" }),
+    });
+
+    const res = await reviewPost(req);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toBe("payload_too_large");
+  });
+
+  it("returns 400 without internal validation detail for malformed JSON", async () => {
+    const req = new Request("http://localhost/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{not json",
+    });
+
+    const res = await reviewPost(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe("invalid_input");
+    expect(json.detail).toBeUndefined();
+  });
 });
