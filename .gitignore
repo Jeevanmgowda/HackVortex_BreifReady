@@ -45,3 +45,7 @@ briefready-data.zip
 # Repository tooling
 .graphify/
 graphify-out/
+
+# Playwright
+/test-results/
+/playwright-report/

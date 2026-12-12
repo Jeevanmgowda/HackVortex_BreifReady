@@ -23,3 +23,23 @@ it("rules mode labels the test set as expected", () => {
   // Guard against regressions; raise this when the rules improve.
   expect(ok / total).toBeGreaterThanOrEqual(0.95);
 });
+
+// Plan §11 "Missing-decision recall": of the fields hand-labelled Unclear or Missing (a real gap),
+// how many the tool also flags (anything but Confirmed). Missing one means the builder isn't warned.
+it("rules mode flags the hand-labelled gaps", () => {
+  let flagged = 0;
+  let gaps = 0;
+  const missed: string[] = [];
+  for (const req of corpus as Labelled[]) {
+    const items = reviewRules(req.text).items;
+    for (const [field, want] of Object.entries(req.labels)) {
+      if (want.label === "confirmed") continue;
+      gaps++;
+      const got = items.find((i) => i.field === field)?.label;
+      if (got && got !== "confirmed") flagged++;
+      else missed.push(`${req.id}.${field}: want ${want.label}, got ${got}`);
+    }
+  }
+  console.log(`Missing-decision recall: ${flagged}/${gaps} (${((100 * flagged) / gaps).toFixed(1)}%)\n${missed.join("\n")}`);
+  expect(flagged / gaps).toBeGreaterThanOrEqual(0.9); // plan target
+});
