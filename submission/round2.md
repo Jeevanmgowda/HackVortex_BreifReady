@@ -29,6 +29,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Inline edit, Accept / Edit for flagged items | Not yet | Designed in Figma (Needs review screen); the request text itself can be edited and re-reviewed |
 | Copy as text or Markdown, .md download | Done | Copy brief / questions / checklist, Download .md |
 | Local draft save (browser only) | Done | Stretch goal; saved in localStorage only |
+| Guided first screen and score summary | Done | 3-step guide with a one-click example; Clarity score card with Confirmed / Unclear / Missing counts; highlight legend; Copy questions button |
 
 ## 4. Technology and implementation
 - **Frontend:** Next.js 16 + TypeScript, Tailwind CSS 4, Lucide icons as inline SVG. Design: Figma file with tokens and 11 screens (all states, desktop + mobile), Swiss-minimal style, WCAG AA colours, Plus Jakarta Sans.
@@ -36,7 +37,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **Extraction:** rules engine in `lib/rules.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The LLM extractor will feed the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
 - **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
-- **Testing:** 12-request labelled test set in `eval/corpus/` plus 4 Vitest unit tests (`npm test`). Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
+- **Testing:** 12-request labelled test set in `eval/corpus/` plus 24 Vitest unit tests in 5 files (`npm test`). Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
 ## 5. What changed from the Round 1 proposal, and why
