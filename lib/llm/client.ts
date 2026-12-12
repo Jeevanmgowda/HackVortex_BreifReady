@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { Item as ItemSchema, type Field, type Item } from "../schema";
 import { buildPrompt } from "./prompt";
@@ -72,6 +72,8 @@ export async function extractWithLLM(
           systemInstruction: system,
           responseMimeType: "application/json",
           temperature: 0,
+          // Default thinking on newer Flash models blew past the 15 s timeout in production.
+          thinkingConfig: { thinkingLevel: "MINIMAL" as ThinkingLevel },
           abortSignal: controller.signal,
         },
       });
