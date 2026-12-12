@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import samples from "@/data/samples.json";
 import { derive } from "@/lib/brief/assemble";
+import { DRAFT_KEY, DRAFT_VERSION, readDraft, type SavedDraft } from "@/lib/draft";
 import { buildHighlightSegments } from "@/lib/highlight";
 import {
   computeMergeSummary,
@@ -19,6 +20,7 @@ import type {
   Field,
   Item,
   Label,
+  Question,
   ReviewResponse,
 } from "@/lib/schema";
 import { CHECKLIST_SPEC_BY_FIELD, WEBSITE_CHECKLIST } from "@/lib/verify";
@@ -27,45 +29,26 @@ type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
 const MAX = 5000;
 const TABS: Tab[] = ["items", "brief", "checklist", "questions"];
-const DRAFT_KEY = "briefready-draft";
-const INTRO =
-  "Thanks for reaching out. A few quick questions so I can give you an accurate quote:";
+type Tone = "friendly" | "formal";
+// Tone changes the wording around the questions only, never the questions themselves.
+const TONES: Record<Tone, { label: string; intro: string; close: string }> = {
+  friendly: {
+    label: "Friendly",
+    intro: "Thanks for reaching out. A few quick questions so I can give you an accurate quote:",
+    close: "Thanks!",
+  },
+  formal: {
+    label: "Formal",
+    intro: "Thank you for your enquiry. To prepare an accurate quotation, could you please clarify the following points?",
+    close: "Kind regards",
+  },
+};
 
-interface SavedDraft {
-  text: string;
-  answers?: string;
-  checkedFields?: Record<string, boolean>;
-}
-
-function readDraftFromStorage(raw: string): SavedDraft {
-  if (!raw.startsWith("{")) return { text: raw };
-  try {
-    const parsed = JSON.parse(raw) as {
-      text?: unknown;
-      answers?: unknown;
-      checkedFields?: unknown;
-      state?: { text?: unknown; checkedFields?: unknown };
-    };
-    const text =
-      typeof parsed?.text === "string"
-        ? parsed.text
-        : typeof parsed?.state?.text === "string"
-          ? parsed.state.text
-          : "";
-    const answers =
-      typeof parsed?.answers === "string" ? parsed.answers : undefined;
-    const checkedObj =
-      parsed?.checkedFields && typeof parsed.checkedFields === "object"
-        ? (parsed.checkedFields as Record<string, boolean>)
-        : parsed?.state?.checkedFields &&
-          typeof parsed.state.checkedFields === "object"
-          ? (parsed.state.checkedFields as Record<string, boolean>)
-          : undefined;
-    return { text, answers, checkedFields: checkedObj };
-  } catch {
-    return { text: raw };
-  }
-}
+// User order first (by field), then any question not yet placed, in rank order.
+const orderQuestions = (qs: Question[], order: Field[]) => {
+  const pos = (f: Field) => (order.includes(f) ? order.indexOf(f) : order.length);
+  return [...qs].sort((a, b) => pos(a.field) - pos(b.field));
+};
 
 // Lucide icon paths matching existing app/page.tsx
 const ICONS = {
@@ -221,10 +204,8 @@ const briefMd = (r: ReviewResponse) =>
     )
     .join("\n");
 
-const questionsText = (r: ReviewResponse) =>
-  INTRO +
-  "\n\n" +
-  r.questions.map((q, i) => `${i + 1}. ${q.question}`).join("\n");
+const questionsText = (qs: Question[], tone: Tone) =>
+  `${TONES[tone].intro}\n\n${qs.map((q, i) => `${i + 1}. ${q.question}`).join("\n")}\n\n${TONES[tone].close}`;
 
 const checklistMd = (
   r: ReviewResponse,
@@ -253,6 +234,10 @@ export default function Home() {
   const [announcement, setAnnouncement] = useState("");
   const [draftSaved, setDraftSaved] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [msgTone, setMsgTone] = useState<Tone>("friendly");
+  const [qOrder, setQOrder] = useState<Field[]>([]);
+  const [editingQ, setEditingQ] = useState<Field | null>(null);
+  const [qDraft, setQDraft] = useState("");
 
   // Feature 1: Inline edit, add, delete, accept state
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -293,10 +278,15 @@ export default function Home() {
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
-        const draft = readDraftFromStorage(saved);
+        const draft = readDraft(saved);
         if (draft.text) setText(draft.text);
         if (draft.answers) setAnswersText(draft.answers);
         if (draft.checkedFields) setCheckedFields(draft.checkedFields);
+        if (draft.review) {
+          setResult(draft.review.result);
+          setReviewed(draft.review.reviewed);
+          setEditing(false);
+        }
       }
     } catch {
       // Storage unavailable; continue with in-memory editing.
@@ -309,11 +299,13 @@ export default function Home() {
     if (!hydrated) return;
     try {
       const hasTicks = Object.keys(checkedFields).length > 0;
-      if (text || answersText || hasTicks) {
+      if (text || answersText || hasTicks || result) {
         const payload: SavedDraft = {
+          v: DRAFT_VERSION,
           text,
           ...(answersText ? { answers: answersText } : {}),
           ...(hasTicks ? { checkedFields } : {}),
+          ...(result ? { review: { reviewed, result } } : {}),
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
         setDraftSaved(true);
@@ -324,7 +316,7 @@ export default function Home() {
     } catch {
       setDraftSaved(false);
     }
-  }, [text, answersText, checkedFields, hydrated]);
+  }, [text, answersText, checkedFields, result, reviewed, hydrated]);
 
   // Scroll matching evidence mark into view on card hover/focus
   useEffect(() => {
@@ -501,6 +493,8 @@ export default function Home() {
       setEditing(false);
       setFellBack(fb);
       setTab("items");
+      setQOrder([]);
+      setEditingQ(null);
       announce("Review updated");
     } finally {
       if (reqId === requestIdRef.current) {
@@ -588,7 +582,7 @@ export default function Home() {
     if (!result) return;
     const md = [
       briefMd(result),
-      "## Questions for the client\n\n" + questionsText(result),
+      "## Questions for the client\n\n" + questionsText(orderedQs, msgTone),
       checklistMd(result, checkedFields),
     ].join("\n\n");
     const a = document.createElement("a");
@@ -619,6 +613,30 @@ export default function Home() {
     )
     : [];
 
+  const orderedQs = result ? orderQuestions(result.questions, qOrder) : [];
+
+  function moveQuestion(field: Field, dir: -1 | 1) {
+    const fields = orderedQs.map((q) => q.field);
+    const i = fields.indexOf(field);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= fields.length) return;
+    [fields[i], fields[j]] = [fields[j], fields[i]];
+    setQOrder(fields);
+    announce(`Question moved to position ${j + 1}`);
+  }
+
+  function saveQuestion(field: Field) {
+    if (!result) return;
+    const text = qDraft.trim();
+    if (!text || text.length > 200) return;
+    // The question shown for a field comes from its first unconfirmed item (lib/brief rankQuestions).
+    const idx = result.items.findIndex((it) => it.field === field && it.label !== "confirmed");
+    if (idx < 0) return;
+    const next = result.items.map((it, n) => (n === idx ? { ...it, question: text } : it));
+    setEditingQ(null);
+    applyItemsUpdate(next, undefined, "Question updated");
+  }
+
   const btn =
     "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
   const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
@@ -627,7 +645,7 @@ export default function Home() {
     {
       id: "copy-questions-button",
       label: "Copy questions",
-      run: () => result && void copy(questionsText(result), "Questions copied"),
+      run: () => result && void copy(questionsText(orderedQs, msgTone), "Questions copied"),
     },
     {
       id: "copy-checklist-button",
@@ -1564,33 +1582,119 @@ export default function Home() {
                         first. Send them as one message.
                       </p>
                       {result.questions.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void copy(questionsText(result), "Questions copied")
-                          }
-                          className={`${secondary} gap-2`}
-                        >
-                          <Icon name="copy" className="size-4" />
-                          Copy questions
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div role="group" aria-label="Message tone" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
+                            {(Object.keys(TONES) as Tone[]).map((t) => (
+                              <button
+                                key={t}
+                                type="button"
+                                data-testid={`tone-${t}`}
+                                aria-pressed={msgTone === t}
+                                onClick={() => setMsgTone(t)}
+                                className={`min-h-9 cursor-pointer rounded-full px-3 text-sm font-semibold ${msgTone === t ? "bg-primary text-white" : "text-muted hover:text-ink"}`}
+                              >
+                                {TONES[t].label}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            data-testid="questions-copy-button"
+                            onClick={() => void copy(questionsText(orderedQs, msgTone), "Questions copied")}
+                            className={`${secondary} gap-2`}
+                          >
+                            <Icon name="copy" className="size-4" />
+                            Copy questions
+                          </button>
+                        </div>
                       )}
                     </div>
                     <ol className="space-y-2">
-                      {result.questions.map((q, n) => (
+                      {orderedQs.map((q, n) => (
                         <li
                           key={q.field}
+                          data-testid={`question-${q.field}`}
                           className="flex gap-3 rounded-2xl border border-line/70 p-3.5"
                         >
                           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
                             {n + 1}
                           </span>
-                          <div>
-                            <p className="text-sm font-medium">{q.question}</p>
-                            <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">
-                              {q.impact}
-                            </span>
+                          <div className="min-w-0 flex-1">
+                            {editingQ === q.field ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  saveQuestion(q.field);
+                                }}
+                                className="space-y-2"
+                              >
+                                <label htmlFor={`q-edit-${q.field}`} className="sr-only">
+                                  Edit question {n + 1}
+                                </label>
+                                <textarea
+                                  id={`q-edit-${q.field}`}
+                                  data-testid="question-edit-input"
+                                  value={qDraft}
+                                  maxLength={200}
+                                  rows={2}
+                                  autoFocus
+                                  onChange={(e) => setQDraft(e.target.value)}
+                                  className="w-full rounded-xl border border-line bg-surface p-2 text-sm"
+                                />
+                                <div className="flex gap-2">
+                                  <button type="submit" data-testid="question-save-button" disabled={!qDraft.trim()} className={primary}>
+                                    Save
+                                  </button>
+                                  <button type="button" onClick={() => setEditingQ(null)} className={secondary}>
+                                    Cancel
+                                  </button>
+                                </div>
+                              </form>
+                            ) : (
+                              <>
+                                <p className="text-sm font-medium">{q.question}</p>
+                                <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">
+                                  {q.impact}
+                                </span>
+                              </>
+                            )}
                           </div>
+                          {editingQ !== q.field && (
+                            <div className="flex shrink-0 items-start gap-1">
+                              <button
+                                type="button"
+                                data-testid={`question-up-${q.field}`}
+                                aria-label={`Move question ${n + 1} up`}
+                                disabled={n === 0}
+                                onClick={() => moveQuestion(q.field, -1)}
+                                className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-line text-sm hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`question-down-${q.field}`}
+                                aria-label={`Move question ${n + 1} down`}
+                                disabled={n === orderedQs.length - 1}
+                                onClick={() => moveQuestion(q.field, 1)}
+                                className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-line text-sm hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                ↓
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`question-edit-${q.field}`}
+                                aria-label={`Edit question ${n + 1}`}
+                                onClick={() => {
+                                  setEditingQ(q.field);
+                                  setQDraft(q.question);
+                                }}
+                                className="flex h-9 cursor-pointer items-center justify-center rounded-full border border-line px-3 text-sm font-semibold hover:bg-canvas"
+                              >
+                                Edit
+                              </button>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ol>

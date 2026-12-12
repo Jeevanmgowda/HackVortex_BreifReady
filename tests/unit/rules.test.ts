@@ -84,4 +84,16 @@ describe("extractRules output contract", () => {
     expect(items.length).toBeGreaterThan(0);
     for (const it of items) expect(Item.safeParse(it).success).toBe(true);
   });
+
+  it("reads informal English and quotes the client exactly", () => {
+    const text = "bro need site for my shop, 4-5 pages";
+    const r = reviewRules(text);
+    const scope = r.items.find((i) => i.field === "scope");
+    const pages = r.items.find((i) => i.field === "pages");
+    expect(scope?.label).toBe("confirmed");
+    expect(pages?.quote).toBe("4-5 pages");
+    // A range is labelled Unclear on purpose (no page names); see the range rule in extractor.ts.
+    expect(pages?.label).toBe("unclear");
+    for (const it of r.items) if (it.quote) expect(text.includes(it.quote)).toBe(true);
+  });
 });
