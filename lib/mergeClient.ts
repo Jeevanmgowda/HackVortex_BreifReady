@@ -80,6 +80,8 @@ export function mockMergeReview(
   return mergeReview(originalText, answers, reviewRules(answers).items, prevItems, "rules");
 }
 
+const numbersIn = (quote: string) => (quote.match(/\d+/g) ?? []).join(",");
+
 /**
  * Merges items extracted from the client's answers into the previous items.
  * Shared by the browser (rules) and `POST /api/merge` (Hybrid).
@@ -103,14 +105,14 @@ export function mergeReview(
       return prev;
     }
 
-    // Contradiction guard: if original request already confirmed a different value,
-    // keep the field `unclear` with a clarifying question rather than auto-confirming.
-    if (
-      prev.label === "confirmed" &&
-      prev.quote &&
-      ans.label === "confirmed" &&
-      ans.quote.toLowerCase() !== prev.quote.toLowerCase()
-    ) {
+    // A confirmed field stays confirmed unless the answer states a different number for it
+    // (budget, date, page count). Different wording alone is not a contradiction.
+    if (prev.label === "confirmed") {
+      const prevNums = numbersIn(prev.quote ?? "");
+      const ansNums = numbersIn(ans.quote);
+      if (ans.label !== "confirmed" || !prevNums || !ansNums || prevNums === ansNums) {
+        return prev;
+      }
       const spec = CHECKLIST_SPEC_BY_FIELD[prev.field];
       const title = spec?.title ?? prev.field;
       return {
