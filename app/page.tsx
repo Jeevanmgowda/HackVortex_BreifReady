@@ -2,56 +2,183 @@
 
 import { useEffect, useRef, useState } from "react";
 import samples from "@/data/samples.json";
+import { derive } from "@/lib/brief/assemble";
+import { buildHighlightSegments } from "@/lib/highlight";
+import {
+  computeMergeSummary,
+  MergeRateLimitError,
+  submitAnswerMerge,
+  type MergeSummary,
+} from "@/lib/mergeClient";
+import {
+  submitHybridReview,
+  type AlertMessage,
+} from "@/lib/rateLimit";
 import { reviewRules } from "@/lib/review";
-import type { ChecklistRow, Item, Label, ReviewResponse } from "@/lib/schema";
+import type {
+  ChecklistRow,
+  Field,
+  Item,
+  Label,
+  ReviewResponse,
+} from "@/lib/schema";
+import { CHECKLIST_SPEC_BY_FIELD, WEBSITE_CHECKLIST } from "@/lib/verify";
 
 type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
 const MAX = 5000;
 const TABS: Tab[] = ["items", "brief", "checklist", "questions"];
 const DRAFT_KEY = "briefready-draft";
+const INTRO =
+  "Thanks for reaching out. A few quick questions so I can give you an accurate quote:";
 
-// The removed component UI stored a JSON state blob under the same key; keep just its draft text.
-function draftFromStorage(saved: string): string {
-  if (!saved.startsWith('{"state":')) return saved;
+interface SavedDraft {
+  text: string;
+  answers?: string;
+  checkedFields?: Record<string, boolean>;
+}
+
+function readDraftFromStorage(raw: string): SavedDraft {
+  if (!raw.startsWith("{")) return { text: raw };
   try {
-    const text = JSON.parse(saved)?.state?.text;
-    return typeof text === "string" ? text : "";
+    const parsed = JSON.parse(raw) as {
+      text?: unknown;
+      answers?: unknown;
+      checkedFields?: unknown;
+      state?: { text?: unknown; checkedFields?: unknown };
+    };
+    const text =
+      typeof parsed?.text === "string"
+        ? parsed.text
+        : typeof parsed?.state?.text === "string"
+          ? parsed.state.text
+          : "";
+    const answers =
+      typeof parsed?.answers === "string" ? parsed.answers : undefined;
+    const checkedObj =
+      parsed?.checkedFields && typeof parsed.checkedFields === "object"
+        ? (parsed.checkedFields as Record<string, boolean>)
+        : parsed?.state?.checkedFields &&
+          typeof parsed.state.checkedFields === "object"
+          ? (parsed.state.checkedFields as Record<string, boolean>)
+          : undefined;
+    return { text, answers, checkedFields: checkedObj };
   } catch {
-    return saved;
+    return { text: raw };
   }
 }
-const INTRO = "Thanks for reaching out. A few quick questions so I can give you an accurate quote:";
 
-// Lucide icon paths (no icon dependency needed for five icons)
+// Lucide icon paths matching existing app/page.tsx
 const ICONS = {
   check: <path d="M20 6 9 17l-5-5" />,
-  help: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></>,
-  alert: <><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></>,
-  info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></>,
+  help: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
+    </>
+  ),
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4" />
+      <path d="M12 16h.01" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </>
+  ),
   chevron: <path d="m6 9 6 6 6-6" />,
   loader: <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
-  copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
+  copy: (
+    <>
+      <rect width="14" height="14" x="8" y="8" rx="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </>
+  ),
 };
-function Icon({ name, className = "size-3.5" }: { name: keyof typeof ICONS; className?: string }) {
+
+function Icon({
+  name,
+  className = "size-3.5",
+}: {
+  name: keyof typeof ICONS;
+  className?: string;
+}) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
       {ICONS[name]}
     </svg>
   );
 }
 
-const LABEL: Record<Label, { word: string; icon: keyof typeof ICONS; text: string; bg: string; bar: string; mark: string }> = {
-  missing: { word: "Missing", icon: "alert", text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad", mark: "" },
-  unclear: { word: "Unclear", icon: "help", text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn", mark: "bg-warn-bg border-b-2 border-dashed border-warn" },
-  confirmed: { word: "Confirmed", icon: "check", text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok", mark: "bg-ok-bg border-b-2 border-ok" },
+const LABEL: Record<
+  Label,
+  {
+    word: string;
+    icon: keyof typeof ICONS;
+    text: string;
+    bg: string;
+    bar: string;
+    mark: string;
+  }
+> = {
+  missing: {
+    word: "Missing",
+    icon: "alert",
+    text: "text-bad",
+    bg: "bg-bad-bg",
+    bar: "bg-bad",
+    mark: "bg-bad-bg border-b-2 border-bad",
+  },
+  unclear: {
+    word: "Unclear",
+    icon: "help",
+    text: "text-warn",
+    bg: "bg-warn-bg",
+    bar: "bg-warn",
+    mark: "bg-warn-bg border-b-2 border-dashed border-warn",
+  },
+  confirmed: {
+    word: "Confirmed",
+    icon: "check",
+    text: "text-ok",
+    bg: "bg-ok-bg",
+    bar: "bg-ok",
+    mark: "bg-ok-bg border-b-2 border-ok",
+  },
 };
+
 const ORDER: Label[] = ["missing", "unclear", "confirmed"];
-const VAGUE_SAMPLE = samples.samples.find((x) => x.id === "sample_vague")!.text;
+const VAGUE_SAMPLE = samples.samples.find(
+  (x) => x.id === "sample_vague",
+)!.text;
 const STEPS = [
-  ["Paste the client's message", "Exactly as they sent it. Remove names and phone numbers first."],
-  ["Review the request", "Ten brief items are checked and marked Confirmed, Unclear or Missing."],
-  ["Send back the questions", "Up to 8, most costly gaps first, ready to copy as one message."],
+  [
+    "Paste the client's message",
+    "Exactly as they sent it. Remove names and phone numbers first.",
+  ],
+  [
+    "Review the request",
+    "Ten brief items are checked and marked Confirmed, Unclear or Missing.",
+  ],
+  [
+    "Send back the questions",
+    "Up to 8, most costly gaps first, ready to copy as one message.",
+  ],
 ];
 const PLAN = [
   "Review with the built-in rules, no AI needed",
@@ -59,46 +186,55 @@ const PLAN = [
   "Copy or download as Markdown",
   "Nothing you paste is stored on a server",
 ];
-const tone = (n: number) => (n < 40 ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" } : n < 75 ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" } : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" });
+const tone = (n: number) =>
+  n < 40
+    ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" }
+    : n < 75
+      ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" }
+      : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" };
 
 function Badge({ label }: { label: Label }) {
   const l = LABEL[label];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${l.text} ${l.bg}`}>
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${l.text} ${l.bg}`}
+    >
       <Icon name={l.icon} />
       {l.word}
     </span>
   );
 }
 
-// Unclear rows show what the client said, so the gap is visible in the brief.
-const note = (c: ChecklistRow) => (c.status === "unclear" ? `Client said "${c.value}"` : null);
-const shown = (c: ChecklistRow) => (c.status === "confirmed" ? c.value : "To be confirmed");
-
-/** Splits the request into plain and highlighted runs, one per quoted item. */
-function highlight(text: string, items: Item[]) {
-  const spans = items
-    .filter((i) => i.quote && i.label !== "missing")
-    .map((i) => ({ start: text.indexOf(i.quote!), end: text.indexOf(i.quote!) + i.quote!.length, label: i.label, field: i.field }))
-    .filter((s) => s.start >= 0)
-    .sort((a, b) => a.start - b.start);
-  const out: { text: string; label?: Label; key: string }[] = [];
-  let at = 0;
-  for (const s of spans) {
-    if (s.start < at) continue; // overlapping quote: the earlier one keeps the highlight
-    if (s.start > at) out.push({ text: text.slice(at, s.start), key: `t${at}` });
-    out.push({ text: text.slice(s.start, s.end), label: s.label, key: s.field });
-    at = s.end;
-  }
-  if (at < text.length) out.push({ text: text.slice(at), key: `t${at}` });
-  return out;
-}
+const note = (c: ChecklistRow) =>
+  c.status === "unclear" ? `Client said "${c.value}"` : null;
+const shown = (c: ChecklistRow) =>
+  c.status === "confirmed" ? c.value : "To be confirmed";
 
 const briefMd = (r: ReviewResponse) =>
-  "# Project brief (draft)\n\n" + r.checklist.map((c) => `- **${c.title}:** ${shown(c)}${note(c) ? ` (${note(c)})` : ""}`).join("\n");
-const questionsText = (r: ReviewResponse) => INTRO + "\n\n" + r.questions.map((q, i) => `${i + 1}. ${q.question}`).join("\n");
-const checklistMd = (r: ReviewResponse) =>
-  "# Checklist\n\n" + r.checklist.map((c) => `- [${c.status === "confirmed" ? "x" : " "}] ${c.title}${c.status !== "missing" ? `: ${c.value}` : ""}`).join("\n");
+  "# Project brief (draft)\n\n" +
+  r.checklist
+    .map(
+      (c) =>
+        `- **${c.title}:** ${shown(c)}${note(c) ? ` (${note(c)})` : ""}`,
+    )
+    .join("\n");
+
+const questionsText = (r: ReviewResponse) =>
+  INTRO +
+  "\n\n" +
+  r.questions.map((q, i) => `${i + 1}. ${q.question}`).join("\n");
+
+const checklistMd = (
+  r: ReviewResponse,
+  checkedFields: Record<string, boolean>,
+) =>
+  "# Checklist\n\n" +
+  r.checklist
+    .map((c) => {
+      const done = checkedFields[c.field] ?? c.status === "confirmed";
+      return `- [${done ? "x" : " "}] ${c.title}${c.status !== "missing" ? `: ${c.value}` : ""}`;
+    })
+    .join("\n");
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -107,31 +243,75 @@ export default function Home() {
   const [reviewed, setReviewed] = useState("");
   const [editing, setEditing] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AlertMessage | null>(null);
   const [fellBack, setFellBack] = useState(false);
   const [tab, setTab] = useState<Tab>("items");
   const [toast, setToast] = useState("");
+  const [announcement, setAnnouncement] = useState("");
   const [draftSaved, setDraftSaved] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Feature 1: Inline edit, add, delete, accept state
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editField, setEditField] = useState<Field>("scope");
+  const [editLabel, setEditLabel] = useState<Label>("confirmed");
+  const [editQuote, setEditQuote] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [addingItem, setAddingItem] = useState(false);
+
+  // Feature 2: Interactive checklist ticks
+  const [checkedFields, setCheckedFields] = useState<Record<string, boolean>>(
+    {},
+  );
+
+  // Feature 3: Hover & focus evidence highlighting
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+
+  // Phase 2: Answer Merge state
+  const [answersText, setAnswersText] = useState("");
+  const [mergedAnswers, setMergedAnswers] = useState("");
+  const [answersError, setAnswersError] = useState<AlertMessage | null>(null);
+  const [mergeSummary, setMergeSummary] = useState<MergeSummary | null>(null);
+
   const samplesRef = useRef<HTMLDetailsElement>(null);
+  const requestContainerRef = useRef<HTMLDivElement>(null);
+  const answersContainerRef = useRef<HTMLDivElement>(null);
+  const mergeSummaryRef = useRef<HTMLHeadingElement>(null);
   const requestIdRef = useRef(0);
   const textRef = useRef(text);
+
   useEffect(() => {
     textRef.current = text;
   }, [text]);
 
-  // Draft lives only in this browser.
+  // Restore draft safely once after hydration
   useEffect(() => {
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
-      if (saved) setText(draftFromStorage(saved));
+      if (saved) {
+        const draft = readDraftFromStorage(saved);
+        if (draft.text) setText(draft.text);
+        if (draft.answers) setAnswersText(draft.answers);
+        if (draft.checkedFields) setCheckedFields(draft.checkedFields);
+      }
     } catch {
       // Storage unavailable; continue with in-memory editing.
     }
+    setHydrated(true);
   }, []);
+
+  // Persist draft in localStorage
   useEffect(() => {
+    if (!hydrated) return;
     try {
-      if (text) {
-        localStorage.setItem(DRAFT_KEY, text);
+      const hasTicks = Object.keys(checkedFields).length > 0;
+      if (text || answersText || hasTicks) {
+        const payload: SavedDraft = {
+          text,
+          ...(answersText ? { answers: answersText } : {}),
+          ...(hasTicks ? { checkedFields } : {}),
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
         setDraftSaved(true);
       } else {
         localStorage.removeItem(DRAFT_KEY);
@@ -140,49 +320,259 @@ export default function Home() {
     } catch {
       setDraftSaved(false);
     }
-  }, [text]);
+  }, [text, answersText, checkedFields, hydrated]);
+
+  // Scroll matching evidence mark into view on card hover/focus
+  useEffect(() => {
+    if (!activeItemId) return;
+    const selector = `mark[data-item-ids~="${CSS.escape(activeItemId)}"]`;
+    const mark =
+      requestContainerRef.current?.querySelector<HTMLElement>(selector) ??
+      answersContainerRef.current?.querySelector<HTMLElement>(selector);
+    if (mark && typeof mark.scrollIntoView === "function") {
+      mark.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [activeItemId]);
+
+  function announce(message: string) {
+    setAnnouncement("");
+    requestAnimationFrame(() => setAnnouncement(message));
+  }
+
+  function applyItemsUpdate(
+    nextItems: Item[],
+    modeUsedOverride?: Mode,
+    announceMsg = "Review updated",
+  ) {
+    const derived = derive(nextItems);
+    setResult((prev) =>
+      prev
+        ? {
+          ...prev,
+          items: nextItems,
+          ...derived,
+          modeUsed: modeUsedOverride ?? prev.modeUsed,
+        }
+        : null,
+    );
+    announce(announceMsg);
+  }
+
+  function beginEditItem(item: Item) {
+    setAddingItem(false);
+    setEditingItemId(item.id);
+    setEditField(item.field);
+    setEditLabel(item.label);
+    setEditQuote(item.quote ?? "");
+    setEditReason(item.reason);
+  }
+
+  function beginAddItem() {
+    setEditingItemId(null);
+    setAddingItem(true);
+    setEditField("scope");
+    setEditLabel("confirmed");
+    setEditQuote("");
+    setEditReason("");
+  }
+
+  function saveItemEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!result) return;
+    const combinedSource = `${reviewed}\n${mergedAnswers}`;
+    const trimmedQuote =
+      editLabel === "missing" ? null : editQuote.trim() || null;
+    const spec = CHECKLIST_SPEC_BY_FIELD[editField];
+    const cleanReason = (editReason.trim() || "Updated during review.").slice(
+      0,
+      160,
+    );
+    const quoteMatched =
+      editLabel === "missing" ||
+      (!!trimmedQuote && combinedSource.includes(trimmedQuote));
+
+    if (addingItem) {
+      const newItem: Item = {
+        id: `item_${editField}_${Date.now()}`,
+        field: editField,
+        label: editLabel,
+        quote: trimmedQuote,
+        reason: cleanReason,
+        question:
+          editLabel === "confirmed" ? null : (spec?.defaultQuestion ?? null),
+        impact: spec?.defaultImpact ?? "scope",
+        needsReview: editLabel !== "missing" && !quoteMatched,
+      };
+      applyItemsUpdate([...result.items, newItem]);
+      setAddingItem(false);
+      return;
+    }
+
+    if (!editingItemId) return;
+    const nextItems = result.items.map((it) => {
+      if (it.id !== editingItemId) return it;
+      return {
+        ...it,
+        label: editLabel,
+        quote: trimmedQuote,
+        reason: cleanReason,
+        question:
+          editLabel === "confirmed"
+            ? null
+            : (it.question ?? spec?.defaultQuestion ?? null),
+        needsReview: editLabel !== "missing" && !quoteMatched,
+      };
+    });
+    applyItemsUpdate(nextItems);
+    setEditingItemId(null);
+  }
+
+  function acceptItem(id: string) {
+    if (!result) return;
+    const nextItems = result.items.map((it) =>
+      it.id === id ? { ...it, needsReview: false } : it,
+    );
+    applyItemsUpdate(nextItems);
+  }
+
+  function deleteItem(id: string) {
+    if (!result) return;
+    if (activeItemId === id) setActiveItemId(null);
+    if (editingItemId === id) setEditingItemId(null);
+    const nextItems = result.items.filter((it) => it.id !== id);
+    applyItemsUpdate(nextItems);
+  }
+
+  function toggleChecklistItem(field: string, currentDone: boolean) {
+    setCheckedFields((prev) => ({ ...prev, [field]: !currentDone }));
+  }
 
   async function review(input = text) {
-    const text = input;
+    const reqText = input;
     setError(null);
-    if (text.trim().length < 10) return setError("Paste at least a sentence so there is something to review.");
-    if (text.length > MAX) return setError("This request is over 5,000 characters. Shorten it and try again.");
+    if (reqText.trim().length < 10)
+      return setError({
+        message: "Paste at least a sentence so there is something to review.",
+      });
+    if (reqText.length > MAX)
+      return setError({
+        message:
+          "This request is over 5,000 characters. Shorten it and try again.",
+      });
+
     const reqId = ++requestIdRef.current;
-    const reqText = text;
     setLoading(true);
     let r: ReviewResponse;
     let fb = false;
-    if (mode === "rules") {
-      r = reviewRules(reqText);
-    } else {
-      try {
-        const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: reqText, mode }) });
-        if (res.status === 400) {
-          if (reqId !== requestIdRef.current) return;
-          setLoading(false);
-          if (textRef.current !== reqText) return;
-          const body = await res.json();
-          return setError(typeof body.message === "string" ? body.message : "Enter a request between 10 and 5,000 characters.");
+    try {
+      if (mode === "rules") {
+        r = reviewRules(reqText);
+      } else {
+        const outcome = await submitHybridReview(reqText);
+        if (reqId !== requestIdRef.current) return;
+        if (!outcome.ok) {
+          if (outcome.kind === "bad_request" && textRef.current !== reqText) {
+            return;
+          }
+          setError(outcome.alert);
+          return;
         }
-        if (!res.ok) throw new Error(String(res.status));
-        r = await res.json();
-        fb = r.modeUsed === "rules";
-      } catch {
-        r = reviewRules(reqText); // server or AI down: same checks, run locally
-        fb = true;
+        r = outcome.response;
+        fb = outcome.fellBack;
+      }
+
+      if (reqId !== requestIdRef.current) return;
+      if (textRef.current !== reqText) return;
+
+      // Seed initial checklist ticks from confirmed status when starting a fresh review
+      const initialTicks: Record<string, boolean> = {};
+      for (const row of r.checklist) {
+        initialTicks[row.field] = row.status === "confirmed";
+      }
+
+      setResult(r);
+      setReviewed(reqText);
+      setCheckedFields(initialTicks);
+      setMergedAnswers("");
+      setMergeSummary(null);
+      setEditingItemId(null);
+      setAddingItem(false);
+      setActiveItemId(null);
+      setEditing(false);
+      setFellBack(fb);
+      setTab("items");
+      announce("Review updated");
+    } finally {
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
       }
     }
-    if (reqId !== requestIdRef.current) return;
-    if (textRef.current !== reqText) {
-      setLoading(false);
+  }
+
+  async function handleUpdateReviewWithAnswers(e: React.FormEvent) {
+    e.preventDefault();
+    if (!result) return;
+    setAnswersError(null);
+
+    if (answersText.trim().length < 2) {
+      setAnswersError({ message: "Paste the client's answers before updating." });
       return;
     }
-    setResult(r);
-    setReviewed(reqText);
-    setEditing(false);
-    setFellBack(fb);
-    setTab("items");
-    setLoading(false);
+    if (answersText.length > MAX) {
+      setAnswersError({
+        message: "Answers are over 5,000 characters. Shorten them and try again.",
+      });
+      return;
+    }
+
+    const prevResult = result;
+    setLoading(true);
+    try {
+      const { response: nextResult } = await submitAnswerMerge({
+        text: reviewed || text,
+        answers: answersText,
+        mode,
+        prevItems: prevResult.items,
+      });
+
+      const summary = computeMergeSummary(prevResult, nextResult);
+      setResult(nextResult);
+      setMergedAnswers(answersText);
+      setMergeSummary(summary);
+      setCheckedFields((prev) => {
+        const next = { ...prev };
+        for (const row of nextResult.checklist) {
+          if (row.status === "confirmed" && !(row.field in next)) {
+            next[row.field] = true;
+          } else if (row.status === "confirmed") {
+            const prevRow = prevResult.checklist.find(
+              (p) => p.field === row.field,
+            );
+            if (prevRow && prevRow.status !== "confirmed") {
+              next[row.field] = true;
+            }
+          }
+        }
+        return next;
+      });
+      announce("Review updated");
+      requestAnimationFrame(() => {
+        mergeSummaryRef.current?.focus();
+      });
+    } catch (err) {
+      if (err instanceof MergeRateLimitError) {
+        setAnswersError({
+          message: err.info.message,
+          tip: err.info.tip,
+        });
+        return;
+      }
+      setAnswersError({
+        message: "Could not update the review. Try again shortly.",
+      });
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function copy(content: string, msg: string) {
@@ -197,7 +587,11 @@ export default function Home() {
 
   function download() {
     if (!result) return;
-    const md = [briefMd(result), "## Questions for the client\n\n" + questionsText(result), checklistMd(result)].join("\n\n");
+    const md = [
+      briefMd(result),
+      "## Questions for the client\n\n" + questionsText(result),
+      checklistMd(result, checkedFields),
+    ].join("\n\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
     a.download = "brief.md";
@@ -208,51 +602,135 @@ export default function Home() {
   }
 
   function tryVague() {
-    textRef.current = VAGUE_SAMPLE; // review() compares against this before showing a result
+    textRef.current = VAGUE_SAMPLE;
     setText(VAGUE_SAMPLE);
-    review(VAGUE_SAMPLE);
+    void review(VAGUE_SAMPLE);
   }
 
   const stale = result && text !== reviewed;
-  const counts = result ? Object.fromEntries(ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length])) as Record<Label, number> : null;
+  const counts = result
+    ? (Object.fromEntries(
+      ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length]),
+    ) as Record<Label, number>)
+    : null;
   const t = result ? tone(result.clarityScore) : null;
-  const items = result ? [...result.items].sort((a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label)) : [];
-  const btn = "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
+  const items = result
+    ? [...result.items].sort(
+      (a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label),
+    )
+    : [];
+
+  const btn =
+    "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
   const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
   const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
 
+  const renderHighlightedRun = (
+    sourceText: string,
+    sourceItems: Item[],
+    keyPrefix: string,
+  ) =>
+    buildHighlightSegments(sourceText, sourceItems).map((seg) => {
+      if (!seg.label || !seg.itemId) {
+        return <span key={`${keyPrefix}-${seg.key}`}>{seg.text}</span>;
+      }
+      const isActive =
+        activeItemId !== null && seg.itemIds.includes(activeItemId);
+      return (
+        <mark
+          key={`${keyPrefix}-${seg.key}`}
+          data-id={seg.itemId}
+          data-item-ids={seg.itemIds.join(" ")}
+          data-testid={`evidence-mark-${seg.itemId}`}
+          title={LABEL[seg.label].word}
+          onMouseEnter={() => setActiveItemId(seg.itemId)}
+          onMouseLeave={() => setActiveItemId(null)}
+          className={`rounded px-0.5 text-ink transition-shadow ${LABEL[seg.label].mark} ${isActive ? "ring-2 ring-primary ring-offset-1" : ""
+            }`}
+        >
+          {seg.text}
+          <span className="sr-only"> ({LABEL[seg.label].word})</span>
+        </mark>
+      );
+    });
+
   return (
     <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold">Skip to content</a>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold"
+      >
+        Skip to content
+      </a>
+
+      {/* Screen-reader live announcement for review updates */}
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="sr-announcement"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
+
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur sm:px-8">
         <div className="flex items-center gap-4">
-        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
-          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
-          <img src="/logo.svg" alt="" width={34} height={34} />
-          <span>
-            <span className="text-ink">Brief</span>
-            <span className="text-primary">Ready</span>
-          </span>
-        </h1>
-        <p className="hidden border-l border-line pl-4 text-sm text-muted md:block">Check a client request before you quote</p>
+          <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
+            <img src="/logo.svg" alt="" width={34} height={34} />
+            <span>
+              <span className="text-ink">Brief</span>
+              <span className="text-primary">Ready</span>
+            </span>
+          </h1>
+          <p className="hidden border-l border-line pl-4 text-sm text-muted md:block">
+            Check a client request before you quote
+          </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Mode" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
+          <div
+            role="group"
+            aria-label="Mode"
+            className="flex rounded-full bg-canvas p-1 ring-1 ring-line"
+          >
             {(["hybrid", "rules"] as Mode[]).map((m) => (
-              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-11 rounded-full px-4 text-sm font-semibold cursor-pointer transition-colors ${mode === m ? "bg-primary text-white shadow-soft" : "text-muted hover:text-ink"}`}>
+              <button
+                key={m}
+                type="button"
+                data-testid={`mode-${m}`}
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${mode === m
+                    ? "bg-primary text-white shadow-soft"
+                    : "text-muted hover:text-ink"
+                  }`}
+              >
                 {m === "hybrid" ? "Hybrid" : "Rules only"}
               </button>
             ))}
           </div>
-          <details ref={samplesRef} className="relative" onKeyDown={(e) => e.key === "Escape" && samplesRef.current?.removeAttribute("open")}>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink">
+
+          <details
+            ref={samplesRef}
+            className="relative"
+            onKeyDown={(e) =>
+              e.key === "Escape" && samplesRef.current?.removeAttribute("open")
+            }
+          >
+            <summary
+              data-testid="sample-selector-button"
+              className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink"
+            >
               Try a sample <Icon name="chevron" className="size-4" />
             </summary>
             <ul className="absolute right-0 z-10 mt-2 w-56 rounded-2xl border border-line/70 bg-surface p-1.5 shadow-lift">
               {samples.samples.map((s) => (
                 <li key={s.id}>
                   <button
-                    className="min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-canvas cursor-pointer"
+                    type="button"
+                    data-testid={`sample-option-${s.id}`}
+                    className="min-h-11 w-full cursor-pointer rounded-xl px-3 text-left text-sm hover:bg-canvas"
                     onClick={() => {
                       setText(s.text);
                       setEditing(true);
@@ -269,80 +747,200 @@ export default function Home() {
         </div>
       </header>
 
-      <p className="mx-4 mt-4 rounded-2xl bg-banner/80 px-4 py-2.5 text-sm text-ink ring-1 ring-line/60 sm:mx-8">
+      <p
+        data-testid="privacy-banner"
+        className="mx-4 mt-4 rounded-2xl bg-banner/80 px-4 py-2.5 text-sm text-ink ring-1 ring-line/60 sm:mx-8"
+      >
         {mode === "hybrid"
           ? "Draft for review: check every item before sending. In Hybrid mode the text is sent to an AI provider."
           : "Draft for review: check every item before sending. Rules-only mode runs entirely in your browser."}
       </p>
+
       {fellBack && result && (
-        <p role="status" className="mx-4 mt-2 flex items-center gap-2 rounded-2xl bg-warn-bg px-4 py-2.5 text-sm text-warn sm:mx-8">
-          <Icon name="info" className="size-4" /> AI is unavailable, so BriefReady is running in rules-only mode.
+        <p
+          role="status"
+          data-testid="fallback-state"
+          className="mx-4 mt-2 flex items-center gap-2 rounded-2xl bg-warn-bg px-4 py-2.5 text-sm text-warn sm:mx-8"
+        >
+          <Icon name="info" className="size-4" /> AI is unavailable, so
+          BriefReady is running in rules-only mode.
         </p>
       )}
 
-      <main id="main" className="grid flex-1 gap-5 p-4 sm:gap-6 sm:p-8 lg:grid-cols-2">
+      {/* Mobile sticky Clarity bar */}
+      {result && t && (
+        <div
+          data-testid="mobile-sticky-clarity"
+          className="sticky top-0 z-20 mx-4 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-surface/95 px-4 py-2.5 shadow-soft backdrop-blur sm:mx-8 lg:hidden"
+        >
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+              Clarity
+            </span>
+            <span className={`text-lg font-extrabold tabular-nums ${t.text}`}>
+              {result.clarityScore}
+            </span>
+            <span className="text-xs font-semibold text-muted">/ 100</span>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${t.text} ${t.bg}`}
+          >
+            {result.brief.clarityBand}
+          </span>
+        </div>
+      )}
+
+      <main
+        id="main"
+        className="grid flex-1 gap-5 p-4 sm:gap-6 sm:p-8 lg:grid-cols-2"
+      >
         {/* Request */}
-        <section aria-labelledby="req-h" className="flex flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6">
-          <h2 id="req-h" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Original request</h2>
+        <section
+          aria-labelledby="req-h"
+          className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
+        >
+          <h2
+            id="req-h"
+            className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted"
+          >
+            Original request
+          </h2>
           {editing || !result ? (
             <>
-              <label htmlFor="req" className="sr-only">Client request</label>
+              <label htmlFor="req" className="sr-only">
+                Client request
+              </label>
               <textarea
                 id="req"
+                data-testid="paste-textarea"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !loading) {
+                    e.preventDefault();
+                    void review();
+                  }
+                }}
                 placeholder="Paste the client's message here, exactly as they sent it."
                 className="min-h-64 flex-1 resize-none rounded-2xl border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none"
-                aria-describedby="req-tip req-count"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "req-tip req-count input-error" : "req-tip req-count"}
               />
-              <p id="req-tip" className="mt-2 text-xs text-muted">Tip: remove names, phone numbers and emails before pasting.</p>
+              <p id="req-tip" className="mt-2 text-xs text-muted">
+                Tip: remove names, phone numbers and emails before pasting.
+              </p>
             </>
           ) : (
             <div className="flex-1">
-              <p className="text-lg leading-loose">
-                {highlight(reviewed, result.items).map((s) =>
-                  s.label ? (
-                    <mark key={s.key} className={`rounded px-0.5 text-ink ${LABEL[s.label].mark}`} title={LABEL[s.label].word}>
-                      {s.text}
-                      <span className="sr-only"> ({LABEL[s.label].word})</span>
-                    </mark>
-                  ) : (
-                    <span key={s.key}>{s.text}</span>
-                  ),
-                )}
-              </p>
-              <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true">
-                <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-b-2 border-ok bg-ok-bg" />Confirmed</span>
-                <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-b-2 border-dashed border-warn bg-warn-bg" />Unclear</span>
+              <div ref={requestContainerRef} data-testid="evidence-text">
+                <p className="whitespace-pre-wrap break-words text-lg leading-loose">
+                  {renderHighlightedRun(reviewed, result.items, "req")}
+                </p>
+              </div>
+
+              {mergedAnswers && (
+                <div
+                  ref={answersContainerRef}
+                  data-testid="client-answers-evidence"
+                  className="mt-5 border-t border-line pt-4"
+                >
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                    Client&apos;s answers
+                  </h3>
+                  <p className="whitespace-pre-wrap break-words text-lg leading-loose">
+                    {renderHighlightedRun(mergedAnswers, result.items, "ans")}
+                  </p>
+                </div>
+              )}
+
+              <p
+                className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted"
+                aria-hidden="true"
+              >
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3 w-5 rounded-sm border-b-2 border-ok bg-ok-bg" />
+                  Confirmed
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3 w-5 rounded-sm border-b-2 border-dashed border-warn bg-warn-bg" />
+                  Unclear
+                </span>
                 <span>Missing items have no words to highlight</span>
               </p>
-              <button onClick={() => setEditing(true)} className="mt-2 min-h-11 text-sm font-semibold text-primary underline cursor-pointer">
+              <button
+                type="button"
+                data-testid="edit-request-button"
+                onClick={() => setEditing(true)}
+                className="mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary underline"
+              >
                 Edit request
               </button>
             </div>
           )}
-          {error && <p role="alert" className="mt-3 rounded-2xl bg-bad-bg px-4 py-2.5 text-sm text-bad">{error}</p>}
-          <div className="mt-4 flex items-center justify-between">
-            <span id="req-count" className={`text-xs ${text.length > MAX ? "font-semibold text-bad" : "text-muted"}`}>{text.length} / {MAX}</span>
-            <button onClick={() => review()} disabled={loading} className={`${primary} gap-2`}>
+
+          {error && (
+            <div
+              id="input-error"
+              role="alert"
+              data-testid="input-error"
+              className="mt-3 rounded-2xl bg-bad-bg px-4 py-2.5 text-sm text-bad"
+            >
+              <p>{error.message}</p>
+              {error.tip && <p className="mt-1">{error.tip}</p>}
+            </div>
+          )}
+
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span
+              id="req-count"
+              data-testid="character-counter"
+              className={`text-xs ${text.length > MAX ? "font-semibold text-bad" : "text-muted"}`}
+            >
+              {text.length} / {MAX}
+            </span>
+            <button
+              type="button"
+              data-testid="review-request-button"
+              onClick={() => void review()}
+              disabled={loading || text.length > MAX}
+              className={`${primary} gap-2`}
+            >
               {loading && <Icon name="loader" className="size-4 animate-spin" />}
-              {loading ? "Reading the request..." : stale ? "Review again" : "Review request"}
+              {loading
+                ? "Reading the request..."
+                : stale
+                  ? "Review again"
+                  : "Review request"}
             </button>
           </div>
         </section>
 
         {/* Result */}
-        <section aria-labelledby="res-h" aria-busy={loading} className="flex flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6">
+        <section
+          aria-labelledby="res-h"
+          aria-busy={loading}
+          className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
+        >
           {!result ? (
-            <div className="flex flex-1 flex-col justify-center gap-6 py-4">
+            <div
+              data-testid="empty-state"
+              className="flex flex-1 flex-col justify-center gap-6 py-4"
+            >
               <div>
-                <h2 id="res-h" className="text-balance text-xl font-bold">Turn a vague client message into a brief you can quote from</h2>
-                <p className="mt-1.5 text-sm text-muted">Every item comes with the client&apos;s own words as evidence. Nothing is guessed or filled in for them.</p>
+                <h2 id="res-h" className="text-balance text-xl font-bold">
+                  Turn a vague client message into a brief you can quote from
+                </h2>
+                <p className="mt-1.5 text-sm text-muted">
+                  Every item comes with the client&apos;s own words as evidence.
+                  Nothing is guessed or filled in for them.
+                </p>
               </div>
               <ol className="space-y-4">
                 {STEPS.map(([title, body], n) => (
                   <li key={title} className="flex gap-3">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-bold text-primary ring-1 ring-line">{n + 1}</span>
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-bold text-primary ring-1 ring-line">
+                      {n + 1}
+                    </span>
                     <div>
                       <p className="text-sm font-semibold">{title}</p>
                       <p className="text-sm text-muted">{body}</p>
@@ -350,100 +948,524 @@ export default function Home() {
                   </li>
                 ))}
               </ol>
-              <button onClick={tryVague} disabled={loading} className={`${secondary} self-start`}>See an example: the &quot;Very vague&quot; sample</button>
-              <aside aria-labelledby="plan-h" className="rounded-3xl bg-canvas/70 p-5 ring-1 ring-line/70">
+              <button
+                type="button"
+                data-testid="try-example-button"
+                onClick={tryVague}
+                disabled={loading}
+                className={`${secondary} self-start`}
+              >
+                See an example: the &quot;Very vague&quot; sample
+              </button>
+              <aside
+                aria-labelledby="plan-h"
+                className="rounded-3xl bg-canvas/70 p-5 ring-1 ring-line/70"
+              >
                 <div className="flex items-center justify-between gap-3">
-                  <h3 id="plan-h" className="font-bold">Free plan</h3>
-                  <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white">Free · no sign-up</span>
+                  <h3 id="plan-h" className="font-bold">
+                    Free plan
+                  </h3>
+                  <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white">
+                    Free · no sign-up
+                  </span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-sm">
                   {PLAN.map((f) => (
-                    <li key={f} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 size-4 shrink-0 text-primary" />{f}</li>
+                    <li key={f} className="flex items-start gap-2">
+                      <Icon
+                        name="check"
+                        className="mt-0.5 size-4 shrink-0 text-primary"
+                      />
+                      {f}
+                    </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-xs text-muted">AI mode: coming later.</p>
+                <p className="mt-3 text-xs text-muted">
+                  AI mode: coming later.
+                </p>
               </aside>
             </div>
           ) : (
             <>
-              <div className="flex items-start justify-between gap-4">
+              <div
+                data-testid="clarity-gauge"
+                className="flex items-start justify-between gap-4"
+              >
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">Clarity score</p>
-                  <h2 id="res-h" className="mt-1 flex items-baseline gap-1">
-                    <span className={`text-4xl font-extrabold tabular-nums ${t!.text}`}>{result.clarityScore}</span>
-                    <span className="text-sm font-semibold text-muted">/ 100</span>
-                    <span className="sr-only">: {result.brief.clarityBand}</span>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    Clarity score
+                  </p>
+                  <h2
+                    id="res-h"
+                    data-testid="clarity-score-text"
+                    className="mt-1 flex items-baseline gap-1"
+                  >
+                    <span
+                      className={`text-4xl font-extrabold tabular-nums ${t!.text}`}
+                    >
+                      {result.clarityScore}
+                    </span>
+                    <span className="text-sm font-semibold text-muted">
+                      / 100
+                    </span>
+                    <span className="sr-only">
+                      : {result.brief.clarityBand}
+                    </span>
                   </h2>
                 </div>
-                <span className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${t!.text} ${t!.bg}`} aria-hidden="true">{result.brief.clarityBand}</span>
+                <span
+                  className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${t!.text} ${t!.bg}`}
+                  aria-hidden="true"
+                >
+                  {result.brief.clarityBand}
+                </span>
               </div>
-              <div className="mt-3 h-2 rounded-full bg-line" role="meter" aria-label="Clarity score" aria-valuenow={result.clarityScore} aria-valuemin={0} aria-valuemax={100}>
-                <div className={`h-2 rounded-full ${t!.bar}`} style={{ width: `${Math.max(result.clarityScore, 2)}%` }} />
+              <div
+                className="mt-3 h-2 rounded-full bg-line"
+                role="meter"
+                aria-label="Clarity score"
+                aria-valuenow={result.clarityScore}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`h-2 rounded-full ${t!.bar}`}
+                  style={{ width: `${Math.max(result.clarityScore, 2)}%` }}
+                />
               </div>
-              <ul className="mt-3 grid grid-cols-3 gap-2" aria-label="Items by status">
+              <ul
+                className="mt-3 grid grid-cols-3 gap-2"
+                aria-label="Items by status"
+              >
                 {(["confirmed", "unclear", "missing"] as Label[]).map((l) => (
-                  <li key={l} className="rounded-2xl bg-canvas/60 px-3 py-2.5 ring-1 ring-line/70">
-                    <span className={`flex items-center gap-1 text-xs font-semibold ${LABEL[l].text}`}><Icon name={LABEL[l].icon} />{LABEL[l].word}</span>
-                    <span className="text-xl font-bold tabular-nums">{counts![l]}</span>
+                  <li
+                    key={l}
+                    className="rounded-2xl bg-canvas/60 px-3 py-2.5 ring-1 ring-line/70"
+                  >
+                    <span
+                      className={`flex items-center gap-1 text-xs font-semibold ${LABEL[l].text}`}
+                    >
+                      <Icon name={LABEL[l].icon} />
+                      {LABEL[l].word}
+                    </span>
+                    <span className="text-xl font-bold tabular-nums">
+                      {counts![l]}
+                    </span>
                   </li>
                 ))}
               </ul>
-              {stale && <p className="mt-2 text-xs text-muted">The request has changed since this review. Select Review again to update it.</p>}
+
+              {/* Phase 2: Updated from the client's answers summary card */}
+              {mergeSummary && (
+                <div
+                  data-testid="merge-summary-card"
+                  className="mt-3 rounded-2xl border border-line/70 bg-canvas/60 p-4"
+                >
+                  <h3
+                    ref={mergeSummaryRef}
+                    tabIndex={-1}
+                    className="text-sm font-bold text-ink focus:outline-none"
+                  >
+                    Updated from the client&apos;s answers
+                  </h3>
+                  {mergeSummary.changes.length > 0 ? (
+                    <ul className="mt-2 space-y-1.5">
+                      {mergeSummary.changes.map((ch) => (
+                        <li
+                          key={ch.field}
+                          className="flex flex-wrap items-center gap-2 text-sm"
+                        >
+                          <span className="font-semibold text-ink">
+                            {ch.title}:
+                          </span>
+                          <Badge label={ch.prevLabel} />
+                          <span aria-hidden="true" className="text-muted">
+                            →
+                          </span>
+                          <Badge label={ch.nextLabel} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-sm text-muted">
+                      No item labels changed from these answers.
+                    </p>
+                  )}
+                  <p className="mt-2.5 text-sm font-semibold text-ink">
+                    Clarity score: {mergeSummary.prevScore} →{" "}
+                    {mergeSummary.nextScore}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {mergeSummary.remainingQuestions} questions left to ask.
+                  </p>
+                </div>
+              )}
+
+              {stale && (
+                <p className="mt-2 text-xs text-muted">
+                  The request has changed since this review. Select Review again
+                  to update it.
+                </p>
+              )}
 
               <div
                 role="tablist"
                 aria-label="Result views"
                 className="mt-4 flex gap-1 overflow-x-auto overflow-y-hidden rounded-full bg-canvas p-1 ring-1 ring-line"
                 onKeyDown={(e) => {
-                  // WAI-ARIA tabs: arrow keys move between tabs
-                  const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                  const d =
+                    e.key === "ArrowRight"
+                      ? 1
+                      : e.key === "ArrowLeft"
+                        ? -1
+                        : 0;
                   if (!d) return;
-                  const next = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
+                  const next =
+                    TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
                   setTab(next);
                   document.getElementById(`tab-${next}`)?.focus();
                 }}
               >
-                {TABS.map((t) => (
-                  <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)} className={`min-h-11 shrink-0 rounded-full px-4 text-sm cursor-pointer transition-colors ${tab === t ? "bg-surface font-semibold text-primary shadow-soft" : "font-medium text-muted hover:text-ink"}`}>
-                    {t === "questions" ? `Questions (${result.questions.length})` : t[0].toUpperCase() + t.slice(1)}
+                {TABS.map((tItem) => (
+                  <button
+                    key={tItem}
+                    type="button"
+                    id={`tab-${tItem}`}
+                    data-testid={`tab-${tItem}`}
+                    role="tab"
+                    aria-selected={tab === tItem}
+                    aria-controls="tab-panel"
+                    tabIndex={tab === tItem ? 0 : -1}
+                    onClick={() => setTab(tItem)}
+                    className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm transition-colors ${tab === tItem
+                        ? "bg-surface font-semibold text-primary shadow-soft"
+                        : "font-medium text-muted hover:text-ink"
+                      }`}
+                  >
+                    {tItem === "questions"
+                      ? `Questions (${result.questions.length})`
+                      : tItem[0].toUpperCase() + tItem.slice(1)}
                   </button>
                 ))}
               </div>
 
-              <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]">
-                {tab === "items" &&
-                  items.map((i) => {
-                    const row = result.checklist.find((c) => c.field === i.field);
-                    return (
-                      <article key={i.id} className="flex items-start gap-3 rounded-2xl border border-line/70 bg-surface p-3.5 transition-shadow hover:shadow-soft">
-                        <span className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`} aria-hidden="true" />
-                        <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:gap-3">
-                        <Badge label={i.label} />
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-semibold">
-                            {row?.title ?? i.field}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
-                          </h3>
-                          <p className="text-sm text-muted">{i.reason}</p>
-                          {i.needsReview && (
-                            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-warn"><Icon name="alert" /> Check this quote against the request before sending</p>
-                          )}
+              <div
+                id="tab-panel"
+                role="tabpanel"
+                aria-labelledby={`tab-${tab}`}
+                tabIndex={0}
+                className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]"
+              >
+                {tab === "items" && (
+                  <>
+                    <div className="flex items-center justify-between gap-2 pb-1">
+                      <span className="text-xs text-muted">
+                        Missing first, then Unclear, then Confirmed
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="add-item-button"
+                        onClick={beginAddItem}
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-4 text-xs font-semibold text-primary hover:bg-canvas"
+                      >
+                        + Add item
+                      </button>
+                    </div>
+
+                    {addingItem && (
+                      <form
+                        onSubmit={saveItemEdit}
+                        data-testid="item-editor-new"
+                        className="space-y-3 rounded-2xl border border-primary/40 bg-canvas/60 p-4"
+                      >
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+                            <span>Checklist field</span>
+                            <select
+                              data-testid="editor-field-select"
+                              value={editField}
+                              onChange={(e) =>
+                                setEditField(e.target.value as Field)
+                              }
+                              className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                            >
+                              {WEBSITE_CHECKLIST.map((spec) => (
+                                <option key={spec.field} value={spec.field}>
+                                  {spec.title}
+                                </option>
+                              ))}
+                              <option value="other">Other</option>
+                            </select>
+                          </label>
+                          <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+                            <span>Label</span>
+                            <select
+                              data-testid="editor-label-select"
+                              value={editLabel}
+                              onChange={(e) =>
+                                setEditLabel(e.target.value as Label)
+                              }
+                              className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                            >
+                              <option value="confirmed">Confirmed</option>
+                              <option value="unclear">Unclear</option>
+                              <option value="missing">Missing</option>
+                            </select>
+                          </label>
                         </div>
+
+                        {editLabel !== "missing" && (
+                          <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+                            <span>Wording / quote</span>
+                            <input
+                              type="text"
+                              data-testid="editor-quote-input"
+                              value={editQuote}
+                              onChange={(e) => setEditQuote(e.target.value)}
+                              placeholder="Exact words from the client request"
+                              className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                            />
+                          </label>
+                        )}
+
+                        <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+                          <span>Explanation</span>
+                          <input
+                            type="text"
+                            maxLength={160}
+                            data-testid="editor-reason-input"
+                            value={editReason}
+                            onChange={(e) => setEditReason(e.target.value)}
+                            placeholder="Why is this confirmed, unclear, or missing?"
+                            className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                          />
+                        </label>
+
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            data-testid="editor-cancel-button"
+                            onClick={() => setAddingItem(false)}
+                            className={secondary}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            data-testid="editor-save-button"
+                            className={primary}
+                          >
+                            Save item
+                          </button>
                         </div>
-                      </article>
-                    );
-                  })}
+                      </form>
+                    )}
+
+                    {items.map((i) => {
+                      const row = result.checklist.find(
+                        (c) => c.field === i.field,
+                      );
+                      const fieldTitle =
+                        row?.title ??
+                        CHECKLIST_SPEC_BY_FIELD[i.field]?.title ??
+                        i.field;
+
+                      if (editingItemId === i.id) {
+                        return (
+                          <form
+                            key={i.id}
+                            onSubmit={saveItemEdit}
+                            data-testid={`item-editor-${i.id}`}
+                            className="space-y-3 rounded-2xl border border-primary/40 bg-canvas/60 p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-ink">
+                                {fieldTitle}
+                              </span>
+                              <label className="flex items-center gap-2 text-xs font-semibold text-ink">
+                                <span>Label</span>
+                                <select
+                                  data-testid="editor-label-select"
+                                  value={editLabel}
+                                  onChange={(e) =>
+                                    setEditLabel(e.target.value as Label)
+                                  }
+                                  className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                                >
+                                  <option value="confirmed">Confirmed</option>
+                                  <option value="unclear">Unclear</option>
+                                  <option value="missing">Missing</option>
+                                </select>
+                              </label>
+                            </div>
+
+                            {editLabel !== "missing" && (
+                              <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+                                <span>Wording / quote</span>
+                                <input
+                                  type="text"
+                                  data-testid="editor-quote-input"
+                                  value={editQuote}
+                                  onChange={(e) => setEditQuote(e.target.value)}
+                                  placeholder="Exact wording from the request"
+                                  className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                                />
+                              </label>
+                            )}
+
+                            <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+                              <span>Explanation</span>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                data-testid="editor-reason-input"
+                                value={editReason}
+                                onChange={(e) => setEditReason(e.target.value)}
+                                className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
+                              />
+                            </label>
+
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <button
+                                type="button"
+                                data-testid="editor-cancel-button"
+                                onClick={() => setEditingItemId(null)}
+                                className={secondary}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                data-testid="editor-save-button"
+                                className={primary}
+                              >
+                                Save
+                              </button>
+                            </div>
+                          </form>
+                        );
+                      }
+
+                      return (
+                        <article
+                          key={i.id}
+                          data-testid={`item-card-${i.id}`}
+                          tabIndex={0}
+                          onMouseEnter={() => {
+                            if (i.quote) setActiveItemId(i.id);
+                          }}
+                          onMouseLeave={() => setActiveItemId(null)}
+                          onFocus={() => {
+                            if (i.quote) setActiveItemId(i.id);
+                          }}
+                          onBlur={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                              setActiveItemId(null);
+                            }
+                          }}
+                          className={`flex items-start gap-3 rounded-2xl border bg-surface p-3.5 transition-shadow hover:shadow-soft ${activeItemId === i.id
+                              ? "border-primary ring-2 ring-primary/25"
+                              : "border-line/70"
+                            }`}
+                        >
+                          <span
+                            className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                                <Badge label={i.label} />
+                                <h3 className="text-sm font-semibold">
+                                  {fieldTitle}:{" "}
+                                  {i.label === "missing"
+                                    ? "To be confirmed"
+                                    : `"${i.quote}"`}
+                                </h3>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  data-testid={`edit-item-${i.id}`}
+                                  aria-label={`Edit ${fieldTitle}`}
+                                  onClick={() => beginEditItem(i)}
+                                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-xs font-semibold text-muted hover:bg-canvas hover:text-ink"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`delete-item-${i.id}`}
+                                  aria-label={`Delete ${fieldTitle}`}
+                                  onClick={() => deleteItem(i.id)}
+                                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-xs font-semibold text-muted hover:bg-bad-bg hover:text-bad"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+
+                            <p className="mt-1 text-sm text-muted">{i.reason}</p>
+
+                            {i.needsReview && (
+                              <div
+                                data-testid={`needs-review-panel-${i.id}`}
+                                className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-warn-bg px-3 py-2 text-xs font-semibold text-warn"
+                              >
+                                <span className="flex items-center gap-1">
+                                  <Icon name="alert" /> Check this quote against
+                                  the request before sending
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    data-testid={`accept-item-${i.id}`}
+                                    onClick={() => acceptItem(i.id)}
+                                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-warn px-3.5 text-xs font-semibold text-white hover:opacity-90"
+                                  >
+                                    Accept
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </>
+                )}
 
                 {tab === "brief" && (
                   <>
                     <h3 className="text-sm font-bold">{result.brief.title}</h3>
-                    <p className="rounded-2xl bg-banner px-4 py-2.5 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
+                    <p className="rounded-2xl bg-banner px-4 py-2.5 text-sm font-medium">
+                      Built only from Confirmed items. Nothing is filled in on
+                      the client&apos;s behalf.
+                    </p>
                     <dl>
                       {result.checklist.map((c) => (
-                        <div key={c.field} className="flex gap-4 border-b border-line py-2.5">
-                          <dt className="w-36 shrink-0 text-sm font-semibold">{c.title}</dt>
+                        <div
+                          key={c.field}
+                          className="flex gap-4 border-b border-line py-2.5"
+                        >
+                          <dt className="w-36 shrink-0 text-sm font-semibold">
+                            {c.title}
+                          </dt>
                           <dd className="min-w-0">
-                            <span className={`text-sm font-semibold ${c.status === "confirmed" ? "text-ok" : "text-bad"}`}>{shown(c)}</span>
-                            {note(c) && <span className="block text-xs text-muted">{note(c)}</span>}
+                            <span
+                              className={`text-sm font-semibold ${c.status === "confirmed"
+                                  ? "text-ok"
+                                  : "text-bad"
+                                }`}
+                            >
+                              {shown(c)}
+                            </span>
+                            {note(c) && (
+                              <span className="block text-xs text-muted">
+                                {note(c)}
+                              </span>
+                            )}
                           </dd>
                         </div>
                       ))}
@@ -451,49 +1473,187 @@ export default function Home() {
                   </>
                 )}
 
-                {tab === "checklist" &&
-                  ([true, false] as const).map((done) => {
-                    const rows = result.checklist.filter((c) => (c.status === "confirmed") === done);
-                    return rows.length ? (
-                      <div key={String(done)} className="space-y-2">
-                        <h3 className="pt-1 text-xs font-semibold uppercase text-muted">{done ? "Confirmed" : `To be confirmed (${rows.length})`}</h3>
-                        {rows.map((c) => (
-                          <div key={c.field} className="flex items-center gap-3 rounded-2xl border border-line/70 p-3.5">
-                            <span className={`flex size-5 shrink-0 items-center justify-center rounded border-2 ${done ? "border-primary bg-primary text-white" : "border-muted"}`} aria-label={done ? "Done" : "Open"} role="img">
-                              {done && <Icon name="check" />}
-                            </span>
-                            <div>
-                              <p className="text-sm font-medium">{c.title}</p>
-                              {c.status === "confirmed" && <p className="text-xs text-muted">{c.value}</p>}
-                              {c.status === "unclear" && <p className="text-xs text-muted">&quot;{c.value}&quot; needs a firm answer</p>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null;
-                  })}
+                {tab === "checklist" && (
+                  <div data-testid="checklist-view" className="space-y-4">
+                    {([true, false] as const).map((isConfirmedGroup) => {
+                      const rows = result.checklist.filter(
+                        (c) => (c.status === "confirmed") === isConfirmedGroup,
+                      );
+                      return rows.length ? (
+                        <div key={String(isConfirmedGroup)} className="space-y-2">
+                          <h3 className="pt-1 text-xs font-semibold uppercase text-muted">
+                            {isConfirmedGroup
+                              ? "Confirmed"
+                              : `To be confirmed (${rows.length})`}
+                          </h3>
+                          {rows.map((c) => {
+                            const checked =
+                              checkedFields[c.field] ??
+                              c.status === "confirmed";
+                            return (
+                              <label
+                                key={c.field}
+                                data-testid={`checklist-row-${c.field}`}
+                                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-line/70 p-3.5 transition-colors hover:bg-canvas/50"
+                              >
+                                <input
+                                  type="checkbox"
+                                  data-testid={`checklist-checkbox-${c.field}`}
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleChecklistItem(c.field, checked)
+                                  }
+                                  className="peer sr-only"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className={`flex size-5 shrink-0 items-center justify-center rounded border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-1 ${checked
+                                      ? "border-primary bg-primary text-white"
+                                      : "border-muted bg-surface"
+                                    }`}
+                                >
+                                  {checked && <Icon name="check" />}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className={`text-sm font-medium ${checked
+                                        ? "line-through text-muted"
+                                        : "text-ink"
+                                      }`}
+                                  >
+                                    {c.title}
+                                  </p>
+                                  {c.status === "confirmed" && (
+                                    <p className="text-xs text-muted">
+                                      {c.value}
+                                    </p>
+                                  )}
+                                  {c.status === "unclear" && (
+                                    <p className="text-xs text-muted">
+                                      &quot;{c.value}&quot; needs a firm answer
+                                    </p>
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : null;
+                    })}
+                  </div>
+                )}
 
                 {tab === "questions" && (
-                  <>
+                  <div data-testid="questions-view" className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm text-muted">{result.questions.length} questions, most important first. Send them as one message.</p>
+                      <p className="text-sm text-muted">
+                        {result.questions.length} questions, most important
+                        first. Send them as one message.
+                      </p>
                       {result.questions.length > 0 && (
-                        <button onClick={() => copy(questionsText(result), "Questions copied")} className={`${secondary} gap-2`}><Icon name="copy" className="size-4" />Copy questions</button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copy(questionsText(result), "Questions copied")
+                          }
+                          className={`${secondary} gap-2`}
+                        >
+                          <Icon name="copy" className="size-4" />
+                          Copy questions
+                        </button>
                       )}
                     </div>
                     <ol className="space-y-2">
                       {result.questions.map((q, n) => (
-                        <li key={q.field} className="flex gap-3 rounded-2xl border border-line/70 p-3.5">
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{n + 1}</span>
+                        <li
+                          key={q.field}
+                          className="flex gap-3 rounded-2xl border border-line/70 p-3.5"
+                        >
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
+                            {n + 1}
+                          </span>
                           <div>
                             <p className="text-sm font-medium">{q.question}</p>
-                            <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">{q.impact}</span>
+                            <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">
+                              {q.impact}
+                            </span>
                           </div>
                         </li>
                       ))}
                     </ol>
-                    {result.questions.length === 0 && <p className="text-sm">Nothing left to ask: every item is confirmed.</p>}
-                  </>
+                    {result.questions.length === 0 && (
+                      <p className="text-sm">
+                        Nothing left to ask: every item is confirmed.
+                      </p>
+                    )}
+
+                    {/* Phase 2: Answer Merge input */}
+                    <form
+                      onSubmit={handleUpdateReviewWithAnswers}
+                      data-testid="answer-merge-form"
+                      className="space-y-3 rounded-2xl border border-line/70 bg-canvas/50 p-4"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="client-answers"
+                          className="text-sm font-semibold text-ink"
+                        >
+                          Paste the client&apos;s answers
+                        </label>
+                        <span
+                          data-testid="answers-counter"
+                          className={`text-xs ${answersText.length > MAX
+                              ? "font-semibold text-bad"
+                              : "text-muted"
+                            }`}
+                        >
+                          {answersText.length} / {MAX}
+                        </span>
+                      </div>
+
+                      <textarea
+                        id="client-answers"
+                        data-testid="client-answers-textarea"
+                        value={answersText}
+                        onChange={(e) => {
+                          setAnswersText(e.target.value);
+                          if (answersError) setAnswersError(null);
+                        }}
+                        rows={4}
+                        placeholder="Paste the client's reply here..."
+                        aria-describedby={answersError ? "answers-note answers-error" : "answers-note"}
+                        aria-invalid={Boolean(answersError)}
+                        className="w-full resize-y rounded-2xl border border-line bg-surface p-3 text-base leading-relaxed text-ink focus:border-primary focus:outline-none"
+                      />
+
+                      <p id="answers-note" className="text-xs text-muted">
+                        Only words the client actually wrote can confirm an item.
+                      </p>
+
+                      {answersError && (
+                        <div
+                          id="answers-error"
+                          role="alert"
+                          data-testid="answers-error"
+                          className="rounded-2xl bg-bad-bg px-3.5 py-2 text-sm text-bad"
+                        >
+                          <p>{answersError.message}</p>
+                          {answersError.tip && (
+                            <p className="mt-1">{answersError.tip}</p>
+                          )}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        data-testid="update-review-button"
+                        disabled={loading || answersText.length > MAX}
+                        className={`${primary} w-full sm:w-auto`}
+                      >
+                        Update review
+                      </button>
+                    </form>
+                  </div>
                 )}
               </div>
             </>
@@ -501,16 +1661,66 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="flex sm:sticky sm:bottom-0 flex-wrap items-center gap-2 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur sm:px-8">
-        <button disabled={!result} onClick={() => result && copy(briefMd(result), "Brief copied")} className={primary}>Copy brief</button>
-        <button disabled={!result} onClick={() => result && copy(questionsText(result), "Questions copied")} className={secondary}>Copy questions</button>
-        <button disabled={!result} onClick={() => result && copy(checklistMd(result), "Checklist copied")} className={secondary}>Copy checklist</button>
-        <button disabled={!result} onClick={download} className={secondary}>Download .md</button>
-        <span className="ml-auto text-xs text-muted">{draftSaved ? "Draft saved in this browser" : ""}</span>
+      <footer className="flex flex-wrap items-center gap-2 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur sm:sticky sm:bottom-0 sm:px-8">
+        <button
+          type="button"
+          data-testid="copy-brief-button"
+          disabled={!result}
+          onClick={() => result && void copy(briefMd(result), "Brief copied")}
+          className={primary}
+        >
+          Copy brief
+        </button>
+        <button
+          type="button"
+          data-testid="copy-questions-button"
+          disabled={!result}
+          onClick={() =>
+            result && void copy(questionsText(result), "Questions copied")
+          }
+          className={secondary}
+        >
+          Copy questions
+        </button>
+        <button
+          type="button"
+          data-testid="copy-checklist-button"
+          disabled={!result}
+          onClick={() =>
+            result &&
+            void copy(checklistMd(result, checkedFields), "Checklist copied")
+          }
+          className={secondary}
+        >
+          Copy checklist
+        </button>
+        <button
+          type="button"
+          data-testid="download-md-button"
+          disabled={!result}
+          onClick={download}
+          className={secondary}
+        >
+          Download .md
+        </button>
+        <span className="ml-auto text-xs text-muted">
+          {draftSaved ? "Draft saved in this browser" : ""}
+        </span>
       </footer>
 
-      <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2">
-        {toast && <p className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white shadow-lift">{toast}</p>}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2"
+      >
+        {toast && (
+          <p
+            data-testid="toast-item"
+            className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white shadow-lift"
+          >
+            {toast}
+          </p>
+        )}
       </div>
     </div>
   );
