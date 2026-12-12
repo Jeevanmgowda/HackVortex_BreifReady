@@ -23,7 +23,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Vague-word check (29-word list) | Done | `data/lexicon.json`; 4 words added after the test-set review |
 | 10-field checklist merge (anything skipped becomes Missing) | Done | |
 | Draft brief built only from Confirmed items | Done | Everything else reads *To be confirmed*, with the client's vague words shown as a note |
-| Clarity Score 0-100 (sum of confirmed field weights) | Done | The Very vague sample scores 10/100, as in the Round 1 worked example |
+| Clarity Score 0-100 (sum of confirmed field weights) | Done | In Rules only, the Very vague sample scores 10/100, as in the Round 1 worked example (Hybrid is stricter and scores it 0) |
 | Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back |
 | Side-by-side view with evidence highlights | Done | Confirmed quotes in green, Unclear in amber; stacks on mobile |
 | Inline edit, Accept / Edit for flagged items | Done | Edit, Accept, change the label, add or delete an item; the score, brief, checklist and questions update at once |
@@ -60,7 +60,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Survey and interviews replaced by desk research on 17 public job posts | Real data in the time we had: 16 of 17 posts didn't say who supplies content or give design references, none stated revisions, median Clarity 36/100 (`research/findings.md`). |
 | Test set is 12 synthetic requests, not 30+ real dual-labelled ones | Enough to check the pipeline end to end; the real benchmark is Round 3 work (below). |
 | No shadcn/ui; plain Tailwind with tokens from the design | Fewer dependencies for a single page; colours and spacing come straight from the Figma tokens. |
-| [Anything else the team changed] | |
+| Answer Merge built in Round 2 instead of Round 3 | It was our first Round 3 idea, but it closes the loop the product is for: paste the client's reply and the brief fills in with their exact words. A first version is live; Round 3 extends it (below). |
 
 ## 6. Three major improvements for Round 3
 1. **Answer Merge, many rounds.** A first version is live: paste the client's reply and answered fields fill in. Round 3 keeps the whole back-and-forth as a thread, shows which reply each answer came from, and drafts the next message, so the brief goes from first message to agreed scope in one place.

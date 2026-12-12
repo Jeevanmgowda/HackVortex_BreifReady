@@ -1,6 +1,6 @@
 # BriefReady pitch: 3 minutes
 
-Fill every `[ ]` with real numbers from the survey, interviews and tests. If a number is small, say it as it is. Rehearse twice with a timer.
+Every number below is real: the desk research is in `research/findings.md`, the test result comes from `npm run eval`. We ran no survey or interviews, so the script doesn't claim any. Rehearse twice with a timer.
 
 ## 0:00-0:25 The problem
 "A client sends you one line: *'Build a modern website quickly.'*
@@ -9,11 +9,11 @@ So you guess, or you spend days going back and forth. And guesses turn into disp
 
 ## 0:25-0:50 Why it matters
 "This isn't rare. PMI found 52% of projects had scope creep, and 47% of failed projects missed their goals because of poor requirements. NASA research shows a fix that costs 1 unit at the requirements stage costs 21 to 78 units later.
-We asked freelancers ourselves: [n] survey responses and [n] interviews. [One real finding, e.g. 'x of n said most requests miss key details'.]"
+We read 17 real website job posts on Freelancer. 16 of them never said who supplies the content or gave a single design reference, none said how many revisions were included, and the median post scored 36 out of 100."
 
 ## 0:50-2:10 Live demo
 1. Paste "Build a modern website quickly." Click **Review request**.
-2. Point at the score: "Clarity 10 out of 100: not ready to quote."
+2. Point at the score: "Clarity 10 out of 100: not ready to quote." *(That's Rules only. In Hybrid, Gemini also marks "build a website" Unclear and the score shows 0, so say the number on screen.)*
 3. Hover **"modern"**: "It's Unclear, and here's the client's exact word, highlighted."
 4. Point at the Missing items: "Pages, budget, deadline: never mentioned, so the brief says *To be confirmed*. We never fill a gap on the client's behalf."
 5. Open **Questions**: "Five to eight questions, most important first, ready to send."
@@ -23,7 +23,7 @@ If the AI is down, switch to **Rules only** and say: "It also runs fully in the 
 
 ## 2:10-2:40 Why trust it
 "Most AI writers fill gaps with plausible guesses. BriefReady can't: code checks that every Confirmed item is an exact quote from the client. If the AI invents something, it gets flagged, never confirmed. Client text isn't stored on any server."
-Results: "Across [n] test requests, labels matched our hand labels [x]% of the time. In testing, people went from [x] minutes writing questions by hand to [y] with BriefReady." *(Leave out any line you don't have a real number for.)*
+Results: "On 12 test requests we wrote ourselves, Rules mode matched our labels on 117 of 120 fields. That's a self-check, not a benchmark; measuring it on real requests is our next step."
 
 ## 2:40-3:00 Close
 "BriefReady moves clarification to the cheapest moment in a project: before any work begins. And it never puts words in the client's mouth. Thank you."
