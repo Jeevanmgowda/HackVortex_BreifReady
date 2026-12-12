@@ -1,7 +1,7 @@
 // Extractor output -> shared verify gates (lib/verify) -> derive (lib/brief). Everything after extraction is plain code, never the LLM.
 import lexicon from "@/data/lexicon.json";
 import { derive } from "./brief/assemble";
-import { extractRules, type RawItem } from "./rules";
+import { extractRules, type RawItem } from "./rules/extractor";
 import { ReviewResponse, type Field, type Item } from "./schema";
 import { CHECKLIST_SPEC_BY_FIELD, runVerifyGates, type VagueLexiconEntry } from "./verify";
 

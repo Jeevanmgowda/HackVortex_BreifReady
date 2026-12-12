@@ -39,9 +39,8 @@ export async function POST(request: Request) {
     const { text, mode } = parsed.data;
     const { redactedText } = redactPII(text);
 
-    if (mode === "hybrid" && process.env.ANTHROPIC_API_KEY) {
+    if (mode === "hybrid" && process.env.GEMINI_API_KEY) {
       try {
-        // TODO(Thejas): pass buildPrompt from lib/llm/prompt.ts as 3rd argument
         const llmItems = await extractWithLLM(redactedText, CHECKLIST_FIELDS);
         // The AI only sees redacted text, but quotes are checked against the original the user sees;
         // a quote containing a [REDACTED_*] marker fails the exact-match gate and is flagged for review.

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { extractRules } from "../../lib/rules";
+import { extractRules } from "../../lib/rules/extractor";
 import { reviewRules } from "../../lib/review";
+import { Item } from "../../lib/schema";
 
-describe("lib/rules.ts", () => {
+describe("lib/rules/extractor.ts", () => {
   it("confirms content_owner only when a content object is named", () => {
     const confirmed = extractRules("I will send all text and photos.");
     expect(confirmed.find((i) => i.field === "content_owner")?.label).toBe("confirmed");
@@ -74,5 +75,13 @@ describe("lib/rules.ts", () => {
     const by = (f: string) => r.items.find((i) => i.field === f)?.label;
     expect([by("features"), by("content_owner"), by("budget")]).toEqual(["unclear", "unclear", "unclear"]);
     expect(r.clarityScore).toBeLessThan(32);
+  });
+});
+
+describe("extractRules output contract", () => {
+  it("returns items that match the locked Item schema", () => {
+    const items = extractRules("Need a 5 page website with booking, budget maybe flexible, 2 revisions, live by 20 May.");
+    expect(items.length).toBeGreaterThan(0);
+    for (const it of items) expect(Item.safeParse(it).success).toBe(true);
   });
 });
