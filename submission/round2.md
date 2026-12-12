@@ -74,3 +74,4 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 *These two lines print on your certificate.*
 - Role: Team lead, UI/UX design and research.
 - What I built: I led the team and designed BriefReady end to end: the Figma screens and design system, the 10-field website checklist and Clarity Score weights, and the vague-word list. Using Claude Code, I built the rules extractor and the shared review pipeline, added Answer Merge, rate limiting and the security fixes, and set up the tests and CI that keep the live app working.
+- 
