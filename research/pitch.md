@@ -33,3 +33,15 @@ Results: "On 12 test requests we wrote ourselves, Rules mode matched our labels 
 - [ ] Sample request pasted in a note, ready to copy
 - [ ] One full review and Answer Merge tested on the presenting laptop
 - [ ] Phone silent, screen zoom at 125% so judges can read it
+- [ ] Local backup started and checked (below)
+
+## Backups, in order
+1. **Bad deploy on the live site:** in the Vercel dashboard, open the project, go to **Deployments**, find the last good production deploy, and choose **Instant Rollback**. That takes seconds and needs no code. On the free plan this may only go back to the deploy just before the current one, so avoid merging anything on demo morning.
+2. **Live site down or no internet:** run the app on the presenting laptop. Do this the night before, with the repository cloned and `npm ci` done:
+   ```
+   npm run demo
+   ```
+   Then open `http://localhost:3000`. Without a `GEMINI_API_KEY` in `.env.local`, it uses the built-in rules and needs no internet; the Very vague sample then scores **10**, not 0. With the key and internet, it uses Gemini like the live site.
+3. **Laptop fails:** play the backup video.
+
+The Vercel deploy URLs (`hack-vortex-breif-ready-….vercel.app`) are behind Vercel login, so they only open for a team member signed in to Vercel. Use the main live URL for judges.
