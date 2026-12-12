@@ -92,6 +92,24 @@ describe("lib/llm/client.ts", () => {
     expect(mockCreate).toHaveBeenCalledTimes(2);
   });
 
+  it("gives up after one timeout instead of retrying", async () => {
+    vi.useFakeTimers();
+    try {
+      mockCreate.mockImplementation(
+        ({ config }: { config: { abortSignal: AbortSignal } }) =>
+          new Promise((_, reject) =>
+            config.abortSignal.addEventListener("abort", () => reject(new Error("This operation was aborted"))),
+          ),
+      );
+      const result = expect(extractWithLLM("We need a website", CHECKLIST_FIELDS)).rejects.toThrow(/timed out after/);
+      await vi.advanceTimersByTimeAsync(25_000);
+      await result;
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("falls back gracefully to rules mode in POST /api/review when LLM fails", async () => {
     mockCreate.mockRejectedValue(new Error("timeout"));
 

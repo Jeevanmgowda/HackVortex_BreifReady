@@ -8,7 +8,8 @@ export type BuildPromptFn = (
   checklist: Field[],
 ) => { system: string; user: string };
 
-const LLM_TIMEOUT_MS = 15_000;
+// Production calls ran past 15 s while writing the JSON; a retry after a timeout only doubles the wait.
+const LLM_TIMEOUT_MS = 25_000;
 const MAX_ATTEMPTS = 2; // 1 initial try + 1 automatic retry
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
@@ -63,6 +64,7 @@ export async function extractWithLLM(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+    const started = Date.now();
 
     try {
       const response = await client.models.generateContent({
@@ -82,10 +84,15 @@ export async function extractWithLLM(
         throw new Error("Gemini response contained no text");
       }
 
-      return parseItemsJson(response.text);
+      const items = parseItemsJson(response.text);
+      // Timing only, never request text.
+      console.info("Gemini extraction ok", { model: DEFAULT_MODEL, ms: Date.now() - started });
+      return items;
     } catch (err) {
-      lastError = err;
-      if (attempt === MAX_ATTEMPTS) {
+      lastError = controller.signal.aborted
+        ? new Error(`Gemini timed out after ${Date.now() - started} ms (model ${DEFAULT_MODEL})`)
+        : err;
+      if (controller.signal.aborted || attempt === MAX_ATTEMPTS) {
         break;
       }
     } finally {
