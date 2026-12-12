@@ -6,9 +6,14 @@ import { derive } from "@/lib/brief/assemble";
 import { buildHighlightSegments } from "@/lib/highlight";
 import {
   computeMergeSummary,
+  MergeRateLimitError,
   submitAnswerMerge,
   type MergeSummary,
 } from "@/lib/mergeClient";
+import {
+  submitHybridReview,
+  type AlertMessage,
+} from "@/lib/rateLimit";
 import { reviewRules } from "@/lib/review";
 import type {
   ChecklistRow,
@@ -54,7 +59,7 @@ function readDraftFromStorage(raw: string): SavedDraft {
       parsed?.checkedFields && typeof parsed.checkedFields === "object"
         ? (parsed.checkedFields as Record<string, boolean>)
         : parsed?.state?.checkedFields &&
-            typeof parsed.state.checkedFields === "object"
+          typeof parsed.state.checkedFields === "object"
           ? (parsed.state.checkedFields as Record<string, boolean>)
           : undefined;
     return { text, answers, checkedFields: checkedObj };
@@ -238,7 +243,7 @@ export default function Home() {
   const [reviewed, setReviewed] = useState("");
   const [editing, setEditing] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AlertMessage | null>(null);
   const [fellBack, setFellBack] = useState(false);
   const [tab, setTab] = useState<Tab>("items");
   const [toast, setToast] = useState("");
@@ -265,7 +270,7 @@ export default function Home() {
   // Phase 2: Answer Merge state
   const [answersText, setAnswersText] = useState("");
   const [mergedAnswers, setMergedAnswers] = useState("");
-  const [answersError, setAnswersError] = useState<string | null>(null);
+  const [answersError, setAnswersError] = useState<AlertMessage | null>(null);
   const [mergeSummary, setMergeSummary] = useState<MergeSummary | null>(null);
 
   const samplesRef = useRef<HTMLDetailsElement>(null);
@@ -343,11 +348,11 @@ export default function Home() {
     setResult((prev) =>
       prev
         ? {
-            ...prev,
-            items: nextItems,
-            ...derived,
-            modeUsed: modeUsedOverride ?? prev.modeUsed,
-          }
+          ...prev,
+          items: nextItems,
+          ...derived,
+          modeUsed: modeUsedOverride ?? prev.modeUsed,
+        }
         : null,
     );
     announce(announceMsg);
@@ -446,70 +451,62 @@ export default function Home() {
     const reqText = input;
     setError(null);
     if (reqText.trim().length < 10)
-      return setError("Paste at least a sentence so there is something to review.");
+      return setError({
+        message: "Paste at least a sentence so there is something to review.",
+      });
     if (reqText.length > MAX)
-      return setError(
-        "This request is over 5,000 characters. Shorten it and try again.",
-      );
+      return setError({
+        message:
+          "This request is over 5,000 characters. Shorten it and try again.",
+      });
 
     const reqId = ++requestIdRef.current;
     setLoading(true);
     let r: ReviewResponse;
     let fb = false;
-    if (mode === "rules") {
-      r = reviewRules(reqText);
-    } else {
-      try {
-        const res = await fetch("/api/review", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: reqText, mode }),
-        });
-        if (res.status === 400) {
-          if (reqId !== requestIdRef.current) return;
-          setLoading(false);
-          if (textRef.current !== reqText) return;
-          const body = await res.json();
-          return setError(
-            typeof body.message === "string"
-              ? body.message
-              : "Enter a request between 10 and 5,000 characters.",
-          );
-        }
-        if (!res.ok) throw new Error(String(res.status));
-        r = await res.json();
-        fb = r.modeUsed === "rules";
-      } catch {
+    try {
+      if (mode === "rules") {
         r = reviewRules(reqText);
-        fb = true;
+      } else {
+        const outcome = await submitHybridReview(reqText);
+        if (reqId !== requestIdRef.current) return;
+        if (!outcome.ok) {
+          if (outcome.kind === "bad_request" && textRef.current !== reqText) {
+            return;
+          }
+          setError(outcome.alert);
+          return;
+        }
+        r = outcome.response;
+        fb = outcome.fellBack;
+      }
+
+      if (reqId !== requestIdRef.current) return;
+      if (textRef.current !== reqText) return;
+
+      // Seed initial checklist ticks from confirmed status when starting a fresh review
+      const initialTicks: Record<string, boolean> = {};
+      for (const row of r.checklist) {
+        initialTicks[row.field] = row.status === "confirmed";
+      }
+
+      setResult(r);
+      setReviewed(reqText);
+      setCheckedFields(initialTicks);
+      setMergedAnswers("");
+      setMergeSummary(null);
+      setEditingItemId(null);
+      setAddingItem(false);
+      setActiveItemId(null);
+      setEditing(false);
+      setFellBack(fb);
+      setTab("items");
+      announce("Review updated");
+    } finally {
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
       }
     }
-
-    if (reqId !== requestIdRef.current) return;
-    if (textRef.current !== reqText) {
-      setLoading(false);
-      return;
-    }
-
-    // Seed initial checklist ticks from confirmed status when starting a fresh review
-    const initialTicks: Record<string, boolean> = {};
-    for (const row of r.checklist) {
-      initialTicks[row.field] = row.status === "confirmed";
-    }
-
-    setResult(r);
-    setReviewed(reqText);
-    setCheckedFields(initialTicks);
-    setMergedAnswers("");
-    setMergeSummary(null);
-    setEditingItemId(null);
-    setAddingItem(false);
-    setActiveItemId(null);
-    setEditing(false);
-    setFellBack(fb);
-    setTab("items");
-    setLoading(false);
-    announce("Review updated");
   }
 
   async function handleUpdateReviewWithAnswers(e: React.FormEvent) {
@@ -518,50 +515,64 @@ export default function Home() {
     setAnswersError(null);
 
     if (answersText.trim().length < 2) {
-      setAnswersError("Paste the client's answers before updating.");
+      setAnswersError({ message: "Paste the client's answers before updating." });
       return;
     }
     if (answersText.length > MAX) {
-      setAnswersError(
-        "Answers are over 5,000 characters. Shorten them and try again.",
-      );
+      setAnswersError({
+        message: "Answers are over 5,000 characters. Shorten them and try again.",
+      });
       return;
     }
 
     const prevResult = result;
     setLoading(true);
-    const { response: nextResult } = await submitAnswerMerge({
-      text: reviewed || text,
-      answers: answersText,
-      mode,
-      prevItems: prevResult.items,
-    });
+    try {
+      const { response: nextResult } = await submitAnswerMerge({
+        text: reviewed || text,
+        answers: answersText,
+        mode,
+        prevItems: prevResult.items,
+      });
 
-    const summary = computeMergeSummary(prevResult, nextResult);
-    setResult(nextResult);
-    setMergedAnswers(answersText);
-    setMergeSummary(summary);
-    setCheckedFields((prev) => {
-      const next = { ...prev };
-      for (const row of nextResult.checklist) {
-        if (row.status === "confirmed" && !(row.field in next)) {
-          next[row.field] = true;
-        } else if (row.status === "confirmed") {
-          const prevRow = prevResult.checklist.find(
-            (p) => p.field === row.field,
-          );
-          if (prevRow && prevRow.status !== "confirmed") {
+      const summary = computeMergeSummary(prevResult, nextResult);
+      setResult(nextResult);
+      setMergedAnswers(answersText);
+      setMergeSummary(summary);
+      setCheckedFields((prev) => {
+        const next = { ...prev };
+        for (const row of nextResult.checklist) {
+          if (row.status === "confirmed" && !(row.field in next)) {
             next[row.field] = true;
+          } else if (row.status === "confirmed") {
+            const prevRow = prevResult.checklist.find(
+              (p) => p.field === row.field,
+            );
+            if (prevRow && prevRow.status !== "confirmed") {
+              next[row.field] = true;
+            }
           }
         }
+        return next;
+      });
+      announce("Review updated");
+      requestAnimationFrame(() => {
+        mergeSummaryRef.current?.focus();
+      });
+    } catch (err) {
+      if (err instanceof MergeRateLimitError) {
+        setAnswersError({
+          message: err.info.message,
+          tip: err.info.tip,
+        });
+        return;
       }
-      return next;
-    });
-    setLoading(false);
-    announce("Review updated");
-    requestAnimationFrame(() => {
-      mergeSummaryRef.current?.focus();
-    });
+      setAnswersError({
+        message: "Could not update the review. Try again shortly.",
+      });
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function copy(content: string, msg: string) {
@@ -599,14 +610,14 @@ export default function Home() {
   const stale = result && text !== reviewed;
   const counts = result
     ? (Object.fromEntries(
-        ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length]),
-      ) as Record<Label, number>)
+      ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length]),
+    ) as Record<Label, number>)
     : null;
   const t = result ? tone(result.clarityScore) : null;
   const items = result
     ? [...result.items].sort(
-        (a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label),
-      )
+      (a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label),
+    )
     : [];
 
   const btn =
@@ -634,9 +645,8 @@ export default function Home() {
           title={LABEL[seg.label].word}
           onMouseEnter={() => setActiveItemId(seg.itemId)}
           onMouseLeave={() => setActiveItemId(null)}
-          className={`rounded px-0.5 text-ink transition-shadow ${LABEL[seg.label].mark} ${
-            isActive ? "ring-2 ring-primary ring-offset-1" : ""
-          }`}
+          className={`rounded px-0.5 text-ink transition-shadow ${LABEL[seg.label].mark} ${isActive ? "ring-2 ring-primary ring-offset-1" : ""
+            }`}
         >
           {seg.text}
           <span className="sr-only"> ({LABEL[seg.label].word})</span>
@@ -691,11 +701,10 @@ export default function Home() {
                 data-testid={`mode-${m}`}
                 aria-pressed={mode === m}
                 onClick={() => setMode(m)}
-                className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
-                  mode === m
+                className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${mode === m
                     ? "bg-primary text-white shadow-soft"
                     : "text-muted hover:text-ink"
-                }`}
+                  }`}
               >
                 {m === "hybrid" ? "Hybrid" : "Rules only"}
               </button>
@@ -788,7 +797,7 @@ export default function Home() {
         {/* Request */}
         <section
           aria-labelledby="req-h"
-          className="flex flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
+          className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
         >
           <h2
             id="req-h"
@@ -814,7 +823,8 @@ export default function Home() {
                 }}
                 placeholder="Paste the client's message here, exactly as they sent it."
                 className="min-h-64 flex-1 resize-none rounded-2xl border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none"
-                aria-describedby="req-tip req-count"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "req-tip req-count input-error" : "req-tip req-count"}
               />
               <p id="req-tip" className="mt-2 text-xs text-muted">
                 Tip: remove names, phone numbers and emails before pasting.
@@ -869,13 +879,15 @@ export default function Home() {
           )}
 
           {error && (
-            <p
+            <div
+              id="input-error"
               role="alert"
               data-testid="input-error"
               className="mt-3 rounded-2xl bg-bad-bg px-4 py-2.5 text-sm text-bad"
             >
-              {error}
-            </p>
+              <p>{error.message}</p>
+              {error.tip && <p className="mt-1">{error.tip}</p>}
+            </div>
           )}
 
           <div className="mt-4 flex items-center justify-between gap-2">
@@ -907,7 +919,7 @@ export default function Home() {
         <section
           aria-labelledby="res-h"
           aria-busy={loading}
-          className="flex flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
+          className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
         >
           {!result ? (
             <div
@@ -1125,11 +1137,10 @@ export default function Home() {
                     aria-controls="tab-panel"
                     tabIndex={tab === tItem ? 0 : -1}
                     onClick={() => setTab(tItem)}
-                    className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm transition-colors ${
-                      tab === tItem
+                    className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm transition-colors ${tab === tItem
                         ? "bg-surface font-semibold text-primary shadow-soft"
                         : "font-medium text-muted hover:text-ink"
-                    }`}
+                      }`}
                   >
                     {tItem === "questions"
                       ? `Questions (${result.questions.length})`
@@ -1352,11 +1363,10 @@ export default function Home() {
                               setActiveItemId(null);
                             }
                           }}
-                          className={`flex items-start gap-3 rounded-2xl border bg-surface p-3.5 transition-shadow hover:shadow-soft ${
-                            activeItemId === i.id
+                          className={`flex items-start gap-3 rounded-2xl border bg-surface p-3.5 transition-shadow hover:shadow-soft ${activeItemId === i.id
                               ? "border-primary ring-2 ring-primary/25"
                               : "border-line/70"
-                          }`}
+                            }`}
                         >
                           <span
                             className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`}
@@ -1444,11 +1454,10 @@ export default function Home() {
                           </dt>
                           <dd className="min-w-0">
                             <span
-                              className={`text-sm font-semibold ${
-                                c.status === "confirmed"
+                              className={`text-sm font-semibold ${c.status === "confirmed"
                                   ? "text-ok"
                                   : "text-bad"
-                              }`}
+                                }`}
                             >
                               {shown(c)}
                             </span>
@@ -1498,21 +1507,19 @@ export default function Home() {
                                 />
                                 <span
                                   aria-hidden="true"
-                                  className={`flex size-5 shrink-0 items-center justify-center rounded border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-1 ${
-                                    checked
+                                  className={`flex size-5 shrink-0 items-center justify-center rounded border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-1 ${checked
                                       ? "border-primary bg-primary text-white"
                                       : "border-muted bg-surface"
-                                  }`}
+                                    }`}
                                 >
                                   {checked && <Icon name="check" />}
                                 </span>
                                 <div className="min-w-0 flex-1">
                                   <p
-                                    className={`text-sm font-medium ${
-                                      checked
+                                    className={`text-sm font-medium ${checked
                                         ? "line-through text-muted"
                                         : "text-ink"
-                                    }`}
+                                      }`}
                                   >
                                     {c.title}
                                   </p>
@@ -1595,11 +1602,10 @@ export default function Home() {
                         </label>
                         <span
                           data-testid="answers-counter"
-                          className={`text-xs ${
-                            answersText.length > MAX
+                          className={`text-xs ${answersText.length > MAX
                               ? "font-semibold text-bad"
                               : "text-muted"
-                          }`}
+                            }`}
                         >
                           {answersText.length} / {MAX}
                         </span>
@@ -1615,7 +1621,7 @@ export default function Home() {
                         }}
                         rows={4}
                         placeholder="Paste the client's reply here..."
-                        aria-describedby="answers-note"
+                        aria-describedby={answersError ? "answers-note answers-error" : "answers-note"}
                         aria-invalid={Boolean(answersError)}
                         className="w-full resize-y rounded-2xl border border-line bg-surface p-3 text-base leading-relaxed text-ink focus:border-primary focus:outline-none"
                       />
@@ -1625,13 +1631,17 @@ export default function Home() {
                       </p>
 
                       {answersError && (
-                        <p
+                        <div
+                          id="answers-error"
                           role="alert"
                           data-testid="answers-error"
                           className="rounded-2xl bg-bad-bg px-3.5 py-2 text-sm text-bad"
                         >
-                          {answersError}
-                        </p>
+                          <p>{answersError.message}</p>
+                          {answersError.tip && (
+                            <p className="mt-1">{answersError.tip}</p>
+                          )}
+                        </div>
                       )}
 
                       <button

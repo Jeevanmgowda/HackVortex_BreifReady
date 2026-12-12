@@ -1,4 +1,8 @@
 import { derive } from "@/lib/brief/assemble";
+import {
+  formatRateLimitError,
+  type RateLimitErrorInfo,
+} from "@/lib/rateLimit";
 import { reviewRules } from "@/lib/review";
 import {
   ReviewResponse,
@@ -127,8 +131,30 @@ export function mockMergeReview(
 }
 
 /**
+ * Flip to `true` once Manish confirms Rules-only merge runs locally in the browser
+ * without calling `/api/merge`. Controls both local merge execution and the
+ * Rules-only tip on HTTP 429 rate-limit responses in Hybrid mode.
+ */
+export const MERGE_SUPPORTS_LOCAL_RULES = false;
+
+export class MergeRateLimitError extends Error {
+  readonly info: RateLimitErrorInfo;
+
+  constructor(
+    retryAfterHeader: string | null | undefined,
+    options?: { showRulesOnlyTip?: boolean },
+  ) {
+    const info = formatRateLimitError(retryAfterHeader, options);
+    super(info.message);
+    this.name = "MergeRateLimitError";
+    this.info = info;
+  }
+}
+
+/**
  * Submits `{ text, answers, mode }` to `POST /api/merge`.
- * Falls back cleanly to `mockMergeReview` when `/api/merge` is not yet deployed (404/405/501)
+ * Surfaces HTTP 429 rate-limit errors without falling back to mock data.
+ * Falls back cleanly to `mockMergeReview` only when `/api/merge` is unavailable
  * without interfering with `/api/review`.
  */
 export async function submitAnswerMerge(params: {
@@ -139,12 +165,25 @@ export async function submitAnswerMerge(params: {
 }): Promise<MergeResult> {
   const { text, answers, mode, prevItems } = params;
 
+  if (MERGE_SUPPORTS_LOCAL_RULES && mode === "rules") {
+    return {
+      response: mockMergeReview(text, answers, prevItems, mode),
+      usedMock: true,
+    };
+  }
+
   try {
     const res = await fetch("/api/merge", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, answers, mode }),
     });
+
+    if (res.status === 429) {
+      throw new MergeRateLimitError(res.headers.get("Retry-After"), {
+        showRulesOnlyTip: MERGE_SUPPORTS_LOCAL_RULES && mode === "hybrid",
+      });
+    }
 
     if (res.ok) {
       const json: unknown = await res.json();
@@ -153,7 +192,10 @@ export async function submitAnswerMerge(params: {
         return { response: parsed.data, usedMock: false };
       }
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof MergeRateLimitError) {
+      throw err;
+    }
     // Endpoint not available yet; fall through to isolated mock adapter
   }
 
