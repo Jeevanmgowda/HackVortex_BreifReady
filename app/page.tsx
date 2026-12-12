@@ -1142,7 +1142,7 @@ export default function Home() {
               <div
                 role="tablist"
                 aria-label="Result views"
-                className="mt-4 max-sm:mt-0 flex gap-1 overflow-x-auto overflow-y-hidden rounded-full bg-canvas p-1 ring-1 ring-line"
+                className="mt-4 max-sm:mt-0 grid grid-cols-2 gap-1 rounded-2xl bg-canvas p-1 ring-1 ring-line sm:flex sm:overflow-x-auto sm:overflow-y-hidden sm:rounded-full"
                 onKeyDown={(e) => {
                   const d =
                     e.key === "ArrowRight"
@@ -1168,7 +1168,7 @@ export default function Home() {
                     aria-controls="tab-panel"
                     tabIndex={tab === tItem ? 0 : -1}
                     onClick={() => setTab(tItem)}
-                    className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm transition-colors ${tab === tItem
+                    className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-2 text-sm sm:rounded-full sm:px-4 transition-colors ${tab === tItem
                         ? "bg-surface font-semibold text-primary shadow-soft"
                         : "font-medium text-muted hover:text-ink"
                       }`}
