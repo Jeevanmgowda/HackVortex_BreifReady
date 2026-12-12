@@ -5,11 +5,11 @@ import type { Field, Item } from "@/lib/schema";
 
 const mockCreate = vi.fn();
 
-vi.mock("@anthropic-ai/sdk", () => {
+vi.mock("@google/genai", () => {
   return {
-    default: class MockAnthropic {
-      messages = {
-        create: mockCreate,
+    GoogleGenAI: class MockGoogleGenAI {
+      models = {
+        generateContent: mockCreate,
       };
     },
   };
@@ -20,18 +20,18 @@ import { extractWithLLM } from "@/lib/llm/client";
 const CHECKLIST_FIELDS: Field[] = ["scope", "budget", "deadline"];
 
 describe("lib/llm/client.ts", () => {
-  const originalApiKey = process.env.ANTHROPIC_API_KEY;
+  const originalApiKey = process.env.GEMINI_API_KEY;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.ANTHROPIC_API_KEY = "test-key";
+    process.env.GEMINI_API_KEY = "test-key";
   });
 
   afterEach(() => {
     if (originalApiKey === undefined) {
-      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.GEMINI_API_KEY;
     } else {
-      process.env.ANTHROPIC_API_KEY = originalApiKey;
+      process.env.GEMINI_API_KEY = originalApiKey;
     }
   });
 
@@ -50,12 +50,7 @@ describe("lib/llm/client.ts", () => {
     ];
 
     mockCreate.mockResolvedValueOnce({
-      content: [
-        {
-          type: "text",
-          text: "```json\n" + JSON.stringify(mockItems) + "\n```",
-        },
-      ],
+      text: "```json\n" + JSON.stringify(mockItems) + "\n```",
     });
 
     const result = await extractWithLLM("We need to build a website", CHECKLIST_FIELDS);
@@ -81,9 +76,7 @@ describe("lib/llm/client.ts", () => {
 
     mockCreate
       .mockRejectedValueOnce(new Error("429 rate limit"))
-      .mockResolvedValueOnce({
-        content: [{ type: "text", text: JSON.stringify(mockItems) }],
-      });
+      .mockResolvedValueOnce({ text: JSON.stringify(mockItems) });
 
     const result = await extractWithLLM("Our budget is $5,000", CHECKLIST_FIELDS);
     expect(result[0].field).toBe("budget");
@@ -91,9 +84,7 @@ describe("lib/llm/client.ts", () => {
   });
 
   it("throws after exhausting retry when LLM fails or returns invalid JSON", async () => {
-    mockCreate.mockResolvedValue({
-      content: [{ type: "text", text: "not valid json" }],
-    });
+    mockCreate.mockResolvedValue({ text: "not valid json" });
 
     await expect(
       extractWithLLM("We need a website", CHECKLIST_FIELDS),
@@ -126,7 +117,7 @@ describe("lib/llm/client.ts", () => {
       { id: "item_scope", field: "scope", label: "confirmed", quote: "Need a 5 page website", reason: "Stated.", question: null, impact: null, needsReview: false },
       { id: "item_features", field: "features", label: "confirmed", quote: "Call [REDACTED_PHONE] for details about the booking form", reason: "Booking form.", question: null, impact: null, needsReview: false },
     ];
-    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(aiItems) }] });
+    mockCreate.mockResolvedValueOnce({ text: JSON.stringify(aiItems) });
 
     const res = await reviewPost(
       new Request("http://localhost/api/review", {

@@ -1,5 +1,7 @@
 // Rules-only extractor: regex per field, runs anywhere (server or browser), no API key.
-import type { Field, Label } from "./schema";
+// Returns the locked Item[] shape from lib/schema.ts; fields it finds nothing for are left to the checklist gate (lib/verify/checklist.ts).
+import type { Field, Item, Label } from "../schema";
+import { CHECKLIST_SPEC_BY_FIELD } from "../verify/checklist";
 
 export type RawItem = { field: Field; label: Label; quote: string | null; reason: string };
 
@@ -70,8 +72,8 @@ function sentenceAt(text: string, i: number): string {
   return text.slice(start, end).trim();
 }
 
-export function extractRules(text: string): RawItem[] {
-  const found = new Map<Field, RawItem>();
+export function extractRules(text: string): Item[] {
+  const found = new Map<Field, Item>();
   for (const rule of RULES) {
     if (found.has(rule.field)) continue;
     const re = rule.when ? new RegExp(rule.re.source, rule.re.flags.includes("g") ? rule.re.flags : rule.re.flags + "g") : rule.re;
@@ -79,7 +81,17 @@ export function extractRules(text: string): RawItem[] {
     while ((m = re.exec(text)) !== null) {
       if (rule.when && !rule.when(clauseAt(text, m.index))) continue;
       const quote = rule.scope === "sentence" ? sentenceAt(text, m.index) : m[0].replace(/[\s,:]+$/, "");
-      found.set(rule.field, { field: rule.field, label: rule.label, quote, reason: rule.reason });
+      const spec = rule.label === "confirmed" ? undefined : CHECKLIST_SPEC_BY_FIELD[rule.field];
+      found.set(rule.field, {
+        id: `item_${rule.field}`,
+        field: rule.field,
+        label: rule.label,
+        quote,
+        reason: rule.reason,
+        question: spec?.defaultQuestion ?? null,
+        impact: spec?.defaultImpact ?? null,
+        needsReview: false,
+      });
       break;
     }
   }
