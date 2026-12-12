@@ -110,3 +110,50 @@ describe("POST /api/review", () => {
     expect(json.detail).toBeUndefined();
   });
 });
+
+describe("POST /api/merge", () => {
+  it("merges the client's answers into the previous items (rules fallback, no API key)", async () => {
+    const { POST: mergePost } = await import("@/app/api/merge/route");
+    const { reviewRules } = await import("@/lib/review");
+    const text = "Hi, we need a simple 5-page marketing website for our bakery.";
+    const prev = reviewRules(text);
+    const answers = "Our budget is $4,500.";
+    const res = await mergePost(
+      new Request("http://localhost/api/merge", {
+        method: "POST",
+        headers: { "x-forwarded-for": "10.0.0.1" },
+        body: JSON.stringify({ text, answers, mode: "hybrid", prevItems: prev.items }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const parsed = ReviewResponse.parse(await res.json());
+    const budget = parsed.items.find((i) => i.field === "budget");
+    expect(budget?.label).toBe("confirmed");
+    expect(answers).toContain(budget?.quote ?? "");
+    expect(parsed.clarityScore).toBeGreaterThan(prev.clarityScore);
+  });
+
+  it("rejects bad previous items", async () => {
+    const { POST: mergePost } = await import("@/app/api/merge/route");
+    const res = await mergePost(
+      new Request("http://localhost/api/merge", {
+        method: "POST",
+        body: JSON.stringify({ text: "Build a bakery website please.", answers: "Budget $100", prevItems: [{ id: 1 }] }),
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("checkRateLimit", () => {
+  it("allows 10 requests a minute per IP, then returns seconds to wait", async () => {
+    const { checkRateLimit } = await import("@/lib/rateLimit");
+    const req = new Request("http://localhost", { headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" } });
+    const other = new Request("http://localhost", { headers: { "x-forwarded-for": "203.0.113.10" } });
+    const t = 1_000_000;
+    for (let i = 0; i < 10; i++) expect(checkRateLimit(req, t + i)).toBeNull();
+    expect(checkRateLimit(req, t + 10)).toBe(60);
+    expect(checkRateLimit(other, t + 10)).toBeNull();
+    expect(checkRateLimit(req, t + 60_000)).toBeNull(); // first hit has left the window
+  });
+});

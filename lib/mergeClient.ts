@@ -65,7 +65,7 @@ export function computeMergeSummary(
 }
 
 /**
- * Isolated frontend mock merge used only until POST /api/merge is implemented by backend.
+ * Browser-side merge for Rules-only mode, and the fallback when POST /api/merge can't be reached.
  * - Keeps original confirmed items intact unless contradicted by answers.
  * - Flags contradictions as `unclear` with a clarifying question.
  * - Promotes newly answered missing/unclear items using exact quotes from `answers`.
@@ -76,9 +76,23 @@ export function mockMergeReview(
   prevItems: Item[],
   mode: "hybrid" | "rules",
 ): ReviewResponse {
-  const answerReview = reviewRules(answers);
+  void mode; // the browser merge is always rules-based
+  return mergeReview(originalText, answers, reviewRules(answers).items, prevItems, "rules");
+}
+
+/**
+ * Merges items extracted from the client's answers into the previous items.
+ * Shared by the browser (rules) and `POST /api/merge` (Hybrid).
+ */
+export function mergeReview(
+  originalText: string,
+  answers: string,
+  answerItems: Item[],
+  prevItems: Item[],
+  modeUsed: "hybrid" | "rules",
+): ReviewResponse {
   const answerByField = new Map<string, Item>(
-    answerReview.items.map((it) => [it.field, it]),
+    answerItems.map((it) => [it.field, it]),
   );
 
   const combinedSource = `${originalText}\n${answers}`;
@@ -126,16 +140,15 @@ export function mockMergeReview(
   return ReviewResponse.parse({
     items: mergedItems,
     ...derived,
-    modeUsed: mode === "hybrid" ? "rules" : "rules",
+    modeUsed,
   });
 }
 
 /**
- * Flip to `true` once Manish confirms Rules-only merge runs locally in the browser
- * without calling `/api/merge`. Controls both local merge execution and the
- * Rules-only tip on HTTP 429 rate-limit responses in Hybrid mode.
+ * Rules-only merge runs in the browser, so in that mode nothing leaves the browser.
+ * Also turns on the Rules-only tip on HTTP 429 responses in Hybrid mode.
  */
-export const MERGE_SUPPORTS_LOCAL_RULES = false;
+export const MERGE_SUPPORTS_LOCAL_RULES = true;
 
 export class MergeRateLimitError extends Error {
   readonly info: RateLimitErrorInfo;
@@ -152,7 +165,7 @@ export class MergeRateLimitError extends Error {
 }
 
 /**
- * Submits `{ text, answers, mode }` to `POST /api/merge`.
+ * Submits `{ text, answers, mode, prevItems }` to `POST /api/merge`.
  * Surfaces HTTP 429 rate-limit errors without falling back to mock data.
  * Falls back cleanly to `mockMergeReview` only when `/api/merge` is unavailable
  * without interfering with `/api/review`.
@@ -176,7 +189,7 @@ export async function submitAnswerMerge(params: {
     const res = await fetch("/api/merge", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, answers, mode }),
+      body: JSON.stringify({ text, answers, mode, prevItems }),
     });
 
     if (res.status === 429) {
