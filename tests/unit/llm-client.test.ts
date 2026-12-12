@@ -130,6 +130,8 @@ describe("lib/llm/client.ts", () => {
     expect(json.modeUsed).toBe("hybrid");
     // The AI never saw the phone number.
     expect(JSON.stringify(mockCreate.mock.calls[0][0])).not.toContain("98765 43210");
+    // Keeps Gemini inside the timeout; default thinking timed out in production.
+    expect(mockCreate.mock.calls[0][0].config.thinkingConfig).toEqual({ thinkingLevel: "MINIMAL" });
     const features = json.items.find((i: Item) => i.field === "features");
     expect(features.label).toBe("unclear");
     expect(features.needsReview).toBe(true);
