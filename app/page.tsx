@@ -189,7 +189,7 @@ const PLAN = [
 const tone = (n: number) =>
   n < 40
     ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" }
-    : n < 75
+    : n < 80
       ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" }
       : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" };
 

@@ -125,7 +125,7 @@ The codebase separates the browser interface, API route handlers, pure verificat
 | LLM timeout & retry | `15,000 ms` (`15s`) timeout per attempt via `AbortController`; on any failure, one retry on the backup model, then fallback to rules | `lib/llm/client.ts:12-15,65-98` |
 | PII redaction | Server masks emails (`[REDACTED_EMAIL]`) and phones (`[REDACTED_PHONE]`) before LLM call; quotes verified against original text | `app/api/review/route.ts:40-48`, `lib/redact.ts:25-39` |
 | Checklist fields | `10` fixed fields (`scope`, `pages`, `features`, `content_owner`, `design_refs`, `deadline`, `budget`, `hosting`, `done_criteria`, `revisions`), weights sum to `100`; omitted fields become `missing` | `data/checklist.website.json:5-86`, `lib/verify/checklist.ts:16-52` |
-| Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear`/`missing` = `0`; bands: `>= 75` Ready, `40–74` Needs answers, `< 40` Not ready | `lib/brief/clarity.ts:4-39` |
+| Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear`/`missing` = `0`; bands: `>= 80` Ready, `40–79` Needs answers, `< 40` Not ready | `lib/brief/clarity.ts:4-39` |
 | Follow-up questions | `0` to `8` questions (`.slice(0, 8)`), at most 1 per non-confirmed field, ranked by `impactWeight * fieldWeight * labelBoost` (`scope`/`cost`=3, `timeline`=2; `missing`=1.0, `unclear`=0.8) | `lib/brief/assemble.ts:16-20,89-118` |
 | Output contract | Final `ReviewResponse` validated via `ReviewResponse.parse(...)` (Zod) | `lib/review.ts:36`, `lib/schema.ts:93-100` |
 | Persistence | Browser `localStorage` draft (`"briefready-draft"`); nothing persisted on server | `app/page.tsx:12,123-143`, `app/api/review/route.ts:59,69` |
