@@ -160,7 +160,11 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
-        <h1 className="text-xl font-bold text-primary">BriefReady</h1>
+        <h1 className="flex items-center gap-2 text-xl font-bold text-primary">
+          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
+          <img src="/logo.svg" alt="" width={32} height={32} />
+          BriefReady
+        </h1>
         <div className="flex items-center gap-3">
           <div role="group" aria-label="Mode" className="flex rounded-lg border border-line p-0.5">
             {(["hybrid", "rules"] as Mode[]).map((m) => (
