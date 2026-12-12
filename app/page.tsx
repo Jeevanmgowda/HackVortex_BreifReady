@@ -8,6 +8,7 @@ import type { Item, Label, ReviewResponse } from "@/lib/schema";
 type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
 const MAX = 5000;
+const TABS: Tab[] = ["items", "brief", "checklist", "questions"];
 const DRAFT_KEY = "briefready-draft";
 const INTRO = "Thanks for reaching out. A few quick questions so I can give you an accurate quote:";
 
@@ -29,7 +30,7 @@ function Icon({ name, className = "size-3.5" }: { name: keyof typeof ICONS; clas
 
 const LABEL: Record<Label, { word: string; icon: keyof typeof ICONS; text: string; bg: string; bar: string; mark: string }> = {
   missing: { word: "Missing", icon: "alert", text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad", mark: "" },
-  unclear: { word: "Unclear", icon: "help", text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn", mark: "bg-warn-bg border-b-2 border-warn" },
+  unclear: { word: "Unclear", icon: "help", text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn", mark: "bg-warn-bg border-b-2 border-dashed border-warn" },
   confirmed: { word: "Confirmed", icon: "check", text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok", mark: "bg-ok-bg border-b-2 border-ok" },
 };
 const ORDER: Label[] = ["missing", "unclear", "confirmed"];
@@ -153,13 +154,14 @@ export default function Home() {
 
   const stale = result && text !== reviewed;
   const items = result ? [...result.items].sort((a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label)) : [];
-  const btn = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
+  const btn = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
   const primary = `${btn} bg-primary text-white hover:bg-[#115e59]`;
   const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold">Skip to content</a>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
         <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
           <img src="/logo.svg" alt="" width={34} height={34} />
@@ -168,15 +170,15 @@ export default function Home() {
             <span className="text-primary">Ready</span>
           </span>
         </h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Mode" className="flex rounded-lg border border-line p-0.5">
             {(["hybrid", "rules"] as Mode[]).map((m) => (
-              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-9 rounded-md px-3 text-sm font-semibold cursor-pointer ${mode === m ? "bg-primary text-white" : "text-muted hover:text-ink"}`}>
+              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-11 rounded-md px-3 text-sm font-semibold cursor-pointer ${mode === m ? "bg-primary text-white" : "text-muted hover:text-ink"}`}>
                 {m === "hybrid" ? "Hybrid" : "Rules only"}
               </button>
             ))}
           </div>
-          <details ref={samplesRef} className="relative">
+          <details ref={samplesRef} className="relative" onKeyDown={(e) => e.key === "Escape" && samplesRef.current?.removeAttribute("open")}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink">
               Try a sample <Icon name="chevron" className="size-4" />
             </summary>
@@ -184,7 +186,7 @@ export default function Home() {
               {samples.samples.map((s) => (
                 <li key={s.id}>
                   <button
-                    className="w-full rounded-md px-3 py-2.5 text-left text-sm hover:bg-canvas cursor-pointer"
+                    className="min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-canvas cursor-pointer"
                     onClick={() => {
                       setText(s.text);
                       setEditing(true);
@@ -212,7 +214,7 @@ export default function Home() {
         </p>
       )}
 
-      <main className="grid flex-1 gap-4 p-4 sm:p-8 lg:grid-cols-2">
+      <main id="main" className="grid flex-1 gap-4 p-4 sm:p-8 lg:grid-cols-2">
         {/* Request */}
         <section aria-labelledby="req-h" className="flex flex-col rounded-lg border border-line bg-surface p-5">
           <h2 id="req-h" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Original request</h2>
@@ -236,13 +238,14 @@ export default function Home() {
                   s.label ? (
                     <mark key={s.key} className={`rounded px-0.5 text-ink ${LABEL[s.label].mark}`} title={LABEL[s.label].word}>
                       {s.text}
+                      <span className="sr-only"> ({LABEL[s.label].word})</span>
                     </mark>
                   ) : (
                     <span key={s.key}>{s.text}</span>
                   ),
                 )}
               </p>
-              <button onClick={() => setEditing(true)} className="mt-3 text-sm font-semibold text-primary underline cursor-pointer">
+              <button onClick={() => setEditing(true)} className="mt-2 min-h-11 text-sm font-semibold text-primary underline cursor-pointer">
                 Edit request
               </button>
             </div>
@@ -273,15 +276,27 @@ export default function Home() {
               </div>
               {stale && <p className="mt-2 text-xs text-muted">The request has changed since this review. Select Review again to update it.</p>}
 
-              <div role="tablist" aria-label="Result views" className="mt-4 flex gap-4 border-b border-line">
-                {(["items", "brief", "checklist", "questions"] as Tab[]).map((t) => (
-                  <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px min-h-11 border-b-2 text-sm cursor-pointer ${tab === t ? "border-primary font-semibold text-primary" : "border-transparent font-medium text-muted hover:text-ink"}`}>
+              <div
+                role="tablist"
+                aria-label="Result views"
+                className="mt-4 flex gap-4 overflow-x-auto border-b border-line"
+                onKeyDown={(e) => {
+                  // WAI-ARIA tabs: arrow keys move between tabs
+                  const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                  if (!d) return;
+                  const next = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length];
+                  setTab(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }}
+              >
+                {TABS.map((t) => (
+                  <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)} className={`-mb-px min-h-11 shrink-0 border-b-2 text-sm cursor-pointer ${tab === t ? "border-primary font-semibold text-primary" : "border-transparent font-medium text-muted hover:text-ink"}`}>
                     {t === "questions" ? `Questions (${result.questions.length})` : t[0].toUpperCase() + t.slice(1)}
                   </button>
                 ))}
               </div>
 
-              <div role="tabpanel" className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]">
+              <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]">
                 {tab === "items" &&
                   items.map((i) => {
                     const brief = result.brief.find((b) => b.field === i.field)!;
@@ -360,7 +375,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 sm:px-8">
+      <footer className="flex sm:sticky sm:bottom-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 sm:px-8">
         <button disabled={!result} onClick={() => result && copy(briefMd(result), "Brief copied")} className={primary}>Copy brief</button>
         <button disabled={!result} onClick={() => result && copy(questionsText(result), "Questions copied")} className={secondary}>Copy questions</button>
         <button disabled={!result} onClick={() => result && copy(checklistMd(result), "Checklist copied")} className={secondary}>Copy checklist</button>

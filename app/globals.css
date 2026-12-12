@@ -27,3 +27,9 @@ body {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* Keep keyboard focus visible above the sticky export bar; no tap delay */
+html { scroll-padding-bottom: 6rem; }
+button, summary, a { touch-action: manipulation; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
