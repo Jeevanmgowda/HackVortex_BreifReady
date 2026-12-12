@@ -69,7 +69,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 2. **A real, measured benchmark, with the extractor tuned against it.** Collect 50+ real requests (job posts plus requests shared with permission), label each twice, and publish label accuracy, missing-field recall and zero invented quotes. Then tune the prompts, rules and vague-word list against it, with special attention to casual and Indian-English requests.
 3. **Project types beyond websites.** Add checklists, weights and question sets for mobile apps, branding and content projects, with automatic project-type detection. The checklist format already supports this.
 
-## 7. My role and the part I built (write this in your own words)
-*These two lines print on your certificate, so they must be yours. Draft to rewrite:*
+## 7. My role and the part I built
+*These two lines print on your certificate.*
 - Role: Team lead, UI/UX design and research.
-- What I built: [the Figma design system and all screens, the website-brief checklist and Clarity weights, the vague-word list, the labelled test set, the desk research, and the scope decisions that got a working product shipped in time].
+- What I built: I led the team and designed BriefReady end to end: the Figma screens and design system, the 10-field website checklist and Clarity Score weights, and the vague-word list. Using Claude Code, I built the rules extractor and the shared review pipeline, added Answer Merge, rate limiting and the security fixes, and set up the tests and CI that keep the live app working.
