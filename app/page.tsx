@@ -245,6 +245,8 @@ export default function Home() {
   const [result, setResult] = useState<ReviewResponse | null>(null);
   const [reviewed, setReviewed] = useState("");
   const [editing, setEditing] = useState(true);
+  // Mobile only: the reviewed request starts collapsed so the items show first (Figma "8 · Mobile · Result").
+  const [reqOpen, setReqOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AlertMessage | null>(null);
   const [fellBack, setFellBack] = useState(false);
@@ -277,6 +279,7 @@ export default function Home() {
   const [mergeSummary, setMergeSummary] = useState<MergeSummary | null>(null);
 
   const samplesRef = useRef<HTMLDetailsElement>(null);
+  const moreRef = useRef<HTMLDetailsElement>(null);
   const requestContainerRef = useRef<HTMLDivElement>(null);
   const answersContainerRef = useRef<HTMLDivElement>(null);
   const mergeSummaryRef = useRef<HTMLHeadingElement>(null);
@@ -627,6 +630,21 @@ export default function Home() {
     "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
   const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
   const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
+  const moreActions = [
+    {
+      id: "copy-questions-button",
+      label: "Copy questions",
+      run: () => result && void copy(questionsText(result), "Questions copied"),
+    },
+    {
+      id: "copy-checklist-button",
+      label: "Copy checklist",
+      run: () =>
+        result &&
+        void copy(checklistMd(result, checkedFields), "Checklist copied"),
+    },
+    { id: "download-md-button", label: "Download .md", run: download },
+  ];
 
   const renderHighlightedRun = (
     sourceText: string,
@@ -692,10 +710,22 @@ export default function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <label className="sm:hidden">
+            <span className="sr-only">Mode</span>
+            <select
+              data-testid="mode-select"
+              value={mode}
+              onChange={(e) => setMode(e.target.value as Mode)}
+              className="min-h-11 cursor-pointer rounded-full bg-canvas px-3 text-sm font-semibold text-primary ring-1 ring-line"
+            >
+              <option value="hybrid">Hybrid</option>
+              <option value="rules">Rules only</option>
+            </select>
+          </label>
           <div
             role="group"
             aria-label="Mode"
-            className="flex rounded-full bg-canvas p-1 ring-1 ring-line"
+            className="hidden rounded-full bg-canvas p-1 ring-1 ring-line sm:flex"
           >
             {(["hybrid", "rules"] as Mode[]).map((m) => (
               <button
@@ -716,7 +746,7 @@ export default function Home() {
 
           <details
             ref={samplesRef}
-            className="relative"
+            className={`relative ${result ? "max-sm:hidden" : ""}`}
             onKeyDown={(e) =>
               e.key === "Escape" && samplesRef.current?.removeAttribute("open")
             }
@@ -774,8 +804,9 @@ export default function Home() {
       {result && t && (
         <div
           data-testid="mobile-sticky-clarity"
-          className="sticky top-0 z-20 mx-4 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-surface/95 px-4 py-2.5 shadow-soft backdrop-blur sm:mx-8 lg:hidden"
+          className="sticky top-0 z-20 mx-4 mt-3 rounded-2xl border border-line/80 bg-surface/95 px-4 py-2.5 shadow-soft backdrop-blur sm:mx-8 lg:hidden"
         >
+          <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">
               Clarity
@@ -790,6 +821,13 @@ export default function Home() {
           >
             {result.brief.clarityBand}
           </span>
+          </div>
+          <div className="mt-2 h-1.5 rounded-full bg-line" aria-hidden="true">
+            <div
+              className={`h-1.5 rounded-full ${t.bar}`}
+              style={{ width: `${Math.max(result.clarityScore, 2)}%` }}
+            />
+          </div>
         </div>
       )}
 
@@ -802,12 +840,26 @@ export default function Home() {
           aria-labelledby="req-h"
           className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
         >
-          <h2
-            id="req-h"
-            className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted"
-          >
-            Original request
-          </h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2
+              id="req-h"
+              className="text-xs font-semibold uppercase tracking-wide text-muted"
+            >
+              Original request
+            </h2>
+            {result && !editing && (
+              <button
+                type="button"
+                data-testid="request-expand-button"
+                aria-expanded={reqOpen}
+                aria-controls="req-body"
+                onClick={() => setReqOpen((o) => !o)}
+                className="-my-3 min-h-11 cursor-pointer text-xs font-semibold text-primary sm:hidden"
+              >
+                {reqOpen ? "Show less" : "Tap to expand"}
+              </button>
+            )}
+          </div>
           {editing || !result ? (
             <>
               <label htmlFor="req" className="sr-only">
@@ -834,9 +886,11 @@ export default function Home() {
               </p>
             </>
           ) : (
-            <div className="flex-1">
+            <div id="req-body" className="flex-1">
               <div ref={requestContainerRef} data-testid="evidence-text">
-                <p className="whitespace-pre-wrap break-words text-lg leading-loose">
+                <p
+                  className={`whitespace-pre-wrap break-words text-lg leading-loose ${reqOpen ? "" : "max-sm:line-clamp-3"}`}
+                >
                   {renderHighlightedRun(reviewed, result.items, "req")}
                 </p>
               </div>
@@ -845,7 +899,7 @@ export default function Home() {
                 <div
                   ref={answersContainerRef}
                   data-testid="client-answers-evidence"
-                  className="mt-5 border-t border-line pt-4"
+                  className={`mt-5 border-t border-line pt-4 ${reqOpen ? "" : "max-sm:hidden"}`}
                 >
                   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
                     Client&apos;s answers
@@ -857,7 +911,7 @@ export default function Home() {
               )}
 
               <p
-                className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted"
+                className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted ${reqOpen ? "" : "max-sm:hidden"}`}
                 aria-hidden="true"
               >
                 <span className="flex items-center gap-1.5">
@@ -874,7 +928,7 @@ export default function Home() {
                 type="button"
                 data-testid="edit-request-button"
                 onClick={() => setEditing(true)}
-                className="mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary underline"
+                className={`mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary underline ${reqOpen ? "" : "max-sm:hidden"}`}
               >
                 Edit request
               </button>
@@ -893,7 +947,9 @@ export default function Home() {
             </div>
           )}
 
-          <div className="mt-4 flex items-center justify-between gap-2">
+          <div
+            className={`mt-4 flex items-center justify-between gap-2 ${result && !editing && !reqOpen ? "max-sm:hidden" : ""}`}
+          >
             <span
               id="req-count"
               data-testid="character-counter"
@@ -989,7 +1045,7 @@ export default function Home() {
             <>
               <div
                 data-testid="clarity-gauge"
-                className="flex items-start justify-between gap-4"
+                className="flex items-start justify-between gap-4 max-sm:sr-only"
               >
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -1021,7 +1077,7 @@ export default function Home() {
                 </span>
               </div>
               <div
-                className="mt-3 h-2 rounded-full bg-line"
+                className="mt-3 h-2 rounded-full bg-line max-sm:hidden"
                 role="meter"
                 aria-label="Clarity score"
                 aria-valuenow={result.clarityScore}
@@ -1034,7 +1090,7 @@ export default function Home() {
                 />
               </div>
               <ul
-                className="mt-3 grid grid-cols-3 gap-2"
+                className="mt-3 grid grid-cols-3 gap-2 max-sm:hidden"
                 aria-label="Items by status"
               >
                 {(["confirmed", "unclear", "missing"] as Label[]).map((l) => (
@@ -1111,7 +1167,7 @@ export default function Home() {
               <div
                 role="tablist"
                 aria-label="Result views"
-                className="mt-4 flex gap-1 overflow-x-auto overflow-y-hidden rounded-full bg-canvas p-1 ring-1 ring-line"
+                className="mt-4 max-sm:mt-0 flex gap-1 overflow-x-auto overflow-y-hidden rounded-full bg-canvas p-1 ring-1 ring-line"
                 onKeyDown={(e) => {
                   const d =
                     e.key === "ArrowRight"
@@ -1661,49 +1717,63 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur sm:sticky sm:bottom-0 sm:px-8">
+      <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur sm:px-8">
         <button
           type="button"
           data-testid="copy-brief-button"
           disabled={!result}
           onClick={() => result && void copy(briefMd(result), "Brief copied")}
-          className={primary}
+          className={`${primary} max-sm:flex-1`}
         >
           Copy brief
         </button>
-        <button
-          type="button"
-          data-testid="copy-questions-button"
-          disabled={!result}
-          onClick={() =>
-            result && void copy(questionsText(result), "Questions copied")
+        {moreActions.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            data-testid={a.id}
+            disabled={!result}
+            onClick={a.run}
+            className={`${secondary} max-sm:hidden`}
+          >
+            {a.label}
+          </button>
+        ))}
+        {/* Mobile: the other exports sit behind More (Figma "8 · Mobile · Result"). */}
+        <details
+          ref={moreRef}
+          className="relative sm:hidden"
+          onKeyDown={(e) =>
+            e.key === "Escape" && moreRef.current?.removeAttribute("open")
           }
-          className={secondary}
         >
-          Copy questions
-        </button>
-        <button
-          type="button"
-          data-testid="copy-checklist-button"
-          disabled={!result}
-          onClick={() =>
-            result &&
-            void copy(checklistMd(result, checkedFields), "Checklist copied")
-          }
-          className={secondary}
-        >
-          Copy checklist
-        </button>
-        <button
-          type="button"
-          data-testid="download-md-button"
-          disabled={!result}
-          onClick={download}
-          className={secondary}
-        >
-          Download .md
-        </button>
-        <span className="ml-auto text-xs text-muted">
+          <summary
+            data-testid="more-actions-button"
+            aria-disabled={!result}
+            onClick={(e) => !result && e.preventDefault()}
+            className={`${secondary} list-none ${result ? "" : "cursor-not-allowed opacity-50"}`}
+          >
+            More
+          </summary>
+          <ul className="absolute bottom-full right-0 z-10 mb-2 w-52 rounded-2xl border border-line/70 bg-surface p-1.5 shadow-lift">
+            {moreActions.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  data-testid={`${a.id}-more`}
+                  className="min-h-11 w-full cursor-pointer rounded-xl px-3 text-left text-sm hover:bg-canvas"
+                  onClick={() => {
+                    a.run();
+                    moreRef.current?.removeAttribute("open");
+                  }}
+                >
+                  {a.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+        <span className="ml-auto text-xs text-muted max-sm:hidden">
           {draftSaved ? "Draft saved in this browser" : ""}
         </span>
       </footer>
