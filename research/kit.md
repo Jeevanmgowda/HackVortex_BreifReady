@@ -32,7 +32,7 @@ Opening: `Thanks for your time. Nothing you say will be shared with your name. O
 
 Write down: role, the answer to 3 in their exact words, and every vague word they mention (add new ones to `data/lexicon.json`).
 
-## 3. Usability test (10 minutes each, 3 people)
+## 3. Usability test (10 minutes each, 5 people)
 
 Setup: the live app, a stopwatch, and the request below on paper. Don't help unless they're stuck for 60 seconds.
 
@@ -51,6 +51,8 @@ Then ask:
 | T1 | | | | | | |
 | T2 | | | | | | |
 | T3 | | | | | | |
+| T4 | | | | | | |
+| T5 | | | | | | |
 
 ## 4. Test set check (before handing to Megharaj)
 
