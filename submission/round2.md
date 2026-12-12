@@ -24,13 +24,13 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | 10-field checklist merge (anything skipped becomes Missing) | Done | |
 | Draft brief built only from Confirmed items | Done | Everything else reads *To be confirmed*, with the client's vague words shown as a note |
 | Clarity Score 0-100 (sum of confirmed field weights) | Done | With the rules, the Very vague sample scores 10/100, as in the Round 1 worked example; Gemini is stricter and scores it 0 |
-| Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back |
+| Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back. Move a question up or down, edit its wording, and copy in a Friendly or Formal tone (the tone changes the opening and closing lines only) |
 | Side-by-side view with evidence highlights | Done | Confirmed quotes in green, Unclear in amber; stacks on mobile |
 | Inline edit, Accept / Edit for flagged items | Done | Edit, Accept, change the label, add or delete an item; the score, brief, checklist and questions update at once |
 | Answer Merge (paste the client's reply) | Done | On the **Questions** tab: answered fields move to Confirmed with the reply's exact words, a changed answer is flagged Unclear, and the score updates. Uses `POST /api/merge`, with a browser-side rules merge if the API can't be reached |
 | Rate limiting | Done | 10 requests a minute per IP on both API routes, then a clear "try again in N seconds" message |
 | Copy as text or Markdown, .md download | Done | Copy brief / questions / checklist, Download .md |
-| Local draft save (browser only) | Done | Stretch goal; saved in localStorage only |
+| Local draft save (browser only) | Done | Stretch goal; saved in localStorage only. Keeps the text, answers, ticks and the last review, so a refresh loses nothing; older saved formats are migrated (`lib/draft.ts`) |
 | Guided first screen and score summary | Done | 3-step guide with a one-click example; Clarity score card with Confirmed / Unclear / Missing counts; highlight legend; Copy questions button |
 
 ## 4. Technology and implementation
@@ -39,7 +39,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **Extraction:** rules engine in `lib/rules/extractor.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The Gemini extractor feeds the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
 - **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
-- **Testing:** 12-request labelled test set in `eval/corpus/` plus 63 Vitest tests in 12 files (`npm test`) and 2 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`); the Gemini client is tested with a mocked API, not live calls. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 75 of the hand-labelled gaps (missing-decision recall 100%). The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
+- **Testing:** 12-request labelled test set in `eval/corpus/` plus 67 Vitest tests in 13 files with 96% line coverage of `lib/` (`npm run test:coverage`; CI fails below 90%) and 5 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`), including an axe accessibility scan (WCAG 2.1 A/AA) that finds no serious or critical problems. The Gemini client is unit-tested with a mocked API. CI also scans for committed secrets and checks no API key reaches the browser bundle, and ESLint blocks the shared logic and the page from importing the AI client. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 75 of the hand-labelled gaps (missing-decision recall 100%). The AI path, run against the live site (`npm run eval:hybrid`, results in `eval/hybrid-latest.md`), labels 113 of 120 as expected (94.2%), flags 73 of 75 gaps (97.3%), shows no invented quotes as Confirmed, and answers in 2.9 s median and 4.0 s at the 90th percentile (slowest 13.6 s). Prompt changes and their results are logged in `eval/prompt-experiments.md`. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
 ### Tools, templates and AI used (disclosure)

@@ -19,10 +19,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Secret scan (tracked files)
+        run: |
+          if git grep -nIE 'AIza[0-9A-Za-z_-]{35}|sk-ant-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}' -- . ':!package-lock.json'; then
+            echo "::error::Possible secret committed"; exit 1
+          fi
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
       - run: npm run build
+      - name: No API key in the browser bundle
+        run: |
+          if grep -rlE 'AIza[0-9A-Za-z_-]{35}|GEMINI_API_KEY' .next/static; then
+            echo "::error::Server secret found in client JavaScript"; exit 1
+          fi
 
   e2e:
     runs-on: ubuntu-latest

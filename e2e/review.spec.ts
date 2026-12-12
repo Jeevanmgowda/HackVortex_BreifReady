@@ -1,4 +1,5 @@
 // The test server runs with no AI key, so /api/review falls back to the rules and results are fixed.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -32,4 +33,49 @@ test("export buttons copy the brief", async ({ page, context, browserName }) => 
   await expect(page.getByTestId("toast-item")).toHaveText("Brief copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("To be confirmed");
+});
+
+test("questions can be reordered, edited and copied in a formal tone", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "clipboard permission is Chromium-only");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByTestId("try-example-button").click();
+  await page.getByRole("tab", { name: /Questions/ }).click();
+
+  const list = page.getByTestId("questions-view").locator("ol > li");
+  const first = await list.nth(0).getAttribute("data-testid");
+  const second = await list.nth(1).getAttribute("data-testid");
+  await page.getByTestId(first!.replace("question-", "question-down-")).click();
+  await expect(list.nth(0)).toHaveAttribute("data-testid", second!);
+  await expect(list.nth(1)).toHaveAttribute("data-testid", first!);
+
+  await page.getByTestId(second!.replace("question-", "question-edit-")).click();
+  await page.getByTestId("question-edit-input").fill("What pages do you need, by name?");
+  await page.getByTestId("question-save-button").click();
+  await expect(list.nth(0)).toContainText("What pages do you need, by name?");
+
+  await page.getByTestId("tone-formal").click();
+  await page.getByTestId("questions-copy-button").click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Thank you for your enquiry");
+  expect(copied).toContain("1. What pages do you need, by name?");
+  expect(copied).toContain("Kind regards");
+});
+
+test("a refresh keeps the review", async ({ page }) => {
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+});
+
+// WCAG A/AA rules from axe-core, the engine behind Lighthouse's accessibility score.
+test("no serious or critical accessibility problems, before and after a review", async ({ page }) => {
+  const scan = async () => {
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.length} element(s)`);
+  };
+  expect(await scan()).toEqual([]);
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByText("Not ready to quote").filter({ visible: true }).first()).toBeVisible();
+  expect(await scan()).toEqual([]);
 });
