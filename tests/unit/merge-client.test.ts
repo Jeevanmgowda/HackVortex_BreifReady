@@ -17,7 +17,7 @@ describe("lib/mergeClient.ts", () => {
     const initial = reviewRules(original);
     const answers = "Our budget is $4,500 and we need it launched by June 15, 2026.";
 
-    const updated = mockMergeReview(original, answers, initial.items, "rules");
+    const updated = mockMergeReview(original, answers, initial.items);
     const summary = computeMergeSummary(initial, updated);
 
     const budgetItem = updated.items.find((i) => i.field === "budget");
@@ -45,7 +45,6 @@ describe("lib/mergeClient.ts", () => {
       original,
       contradictingAnswers,
       initial.items,
-      "rules",
     );
 
     const mergedBudget = updated.items.find((i) => i.field === "budget");
@@ -89,7 +88,6 @@ describe("lib/mergeClient.ts", () => {
     const { response, usedMock } = await submitAnswerMerge({
       text: original,
       answers: "Budget is $3,000.",
-      mode: "rules",
       prevItems: initial.items,
     });
 
@@ -101,7 +99,7 @@ describe("lib/mergeClient.ts", () => {
     const original = "We want a portfolio site with Home, About, and Contact pages.";
     const initial = reviewRules(original);
     const answers = "Budget is $3,000.";
-    const expected = mockMergeReview(original, answers, initial.items, "hybrid");
+    const expected = mockMergeReview(original, answers, initial.items);
 
     vi.stubGlobal(
       "fetch",
@@ -115,7 +113,6 @@ describe("lib/mergeClient.ts", () => {
     const { response, usedMock } = await submitAnswerMerge({
       text: original,
       answers,
-      mode: "hybrid",
       prevItems: initial.items,
     });
 

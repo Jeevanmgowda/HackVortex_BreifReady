@@ -1,13 +1,10 @@
-// End to end in Rules only, so no API key or network is needed.
+// The test server runs with no AI key, so /api/review falls back to the rules and results are fixed.
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  const mobile = (page.viewportSize()?.width ?? 1440) < 640;
-  if (mobile) await page.getByTestId("mode-select").selectOption("rules");
-  else await page.getByTestId("mode-rules").click();
 });
 
 test("Very vague sample: score, labels and questions", async ({ page }) => {

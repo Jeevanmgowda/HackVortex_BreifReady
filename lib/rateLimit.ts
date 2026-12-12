@@ -30,11 +30,10 @@ export function parseRetryAfterSeconds(
 }
 
 /**
- * Formats HTTP 429 rate-limit feedback with optional Rules-only guidance.
+ * Formats HTTP 429 rate-limit feedback.
  */
 export function formatRateLimitError(
   retryAfterHeader: string | null | undefined,
-  options?: { showRulesOnlyTip?: boolean },
 ): RateLimitErrorInfo {
   const retryAfterSeconds = parseRetryAfterSeconds(retryAfterHeader);
   const message =
@@ -42,17 +41,11 @@ export function formatRateLimitError(
       ? `Too many reviews in a minute. Try again in ${retryAfterSeconds} seconds.`
       : "Too many reviews in a minute. Try again shortly.";
 
-  return {
-    retryAfterSeconds,
-    message,
-    ...(options?.showRulesOnlyTip
-      ? { tip: "Or switch to Rules only, which runs in your browser." }
-      : {}),
-  };
+  return { retryAfterSeconds, message };
 }
 
 /**
- * Calls `POST /api/review` in Hybrid mode.
+ * Calls `POST /api/review` (AI first; the server falls back to rules).
  * Returns explicit alert outcomes for HTTP 400 and HTTP 429 without triggering fallback.
  * Falls back to `reviewRules` only on non-429 server/network failures.
  */
@@ -67,13 +60,11 @@ export async function submitHybridReview(
     });
 
     if (res.status === 429) {
-      const info = formatRateLimitError(res.headers.get("Retry-After"), {
-        showRulesOnlyTip: true,
-      });
+      const info = formatRateLimitError(res.headers.get("Retry-After"));
       return {
         ok: false,
         kind: "rate_limited",
-        alert: { message: info.message, tip: info.tip },
+        alert: { message: info.message },
       };
     }
 

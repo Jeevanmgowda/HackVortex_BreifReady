@@ -14,7 +14,6 @@ import {
   submitHybridReview,
   type AlertMessage,
 } from "@/lib/rateLimit";
-import { reviewRules } from "@/lib/review";
 import type {
   ChecklistRow,
   Field,
@@ -241,7 +240,6 @@ const checklistMd = (
 
 export default function Home() {
   const [text, setText] = useState("");
-  const [mode, setMode] = useState<Mode>("rules");
   const [result, setResult] = useState<ReviewResponse | null>(null);
   const [reviewed, setReviewed] = useState("");
   const [editing, setEditing] = useState(true);
@@ -471,21 +469,17 @@ export default function Home() {
     let r: ReviewResponse;
     let fb = false;
     try {
-      if (mode === "rules") {
-        r = reviewRules(reqText);
-      } else {
-        const outcome = await submitHybridReview(reqText);
-        if (reqId !== requestIdRef.current) return;
-        if (!outcome.ok) {
-          if (outcome.kind === "bad_request" && textRef.current !== reqText) {
-            return;
-          }
-          setError(outcome.alert);
+      const outcome = await submitHybridReview(reqText);
+      if (reqId !== requestIdRef.current) return;
+      if (!outcome.ok) {
+        if (outcome.kind === "bad_request" && textRef.current !== reqText) {
           return;
         }
-        r = outcome.response;
-        fb = outcome.fellBack;
+        setError(outcome.alert);
+        return;
       }
+      r = outcome.response;
+      fb = outcome.fellBack;
 
       if (reqId !== requestIdRef.current) return;
       if (textRef.current !== reqText) return;
@@ -537,7 +531,6 @@ export default function Home() {
       const { response: nextResult } = await submitAnswerMerge({
         text: reviewed || text,
         answers: answersText,
-        mode,
         prevItems: prevResult.items,
       });
 
@@ -710,40 +703,6 @@ export default function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="sm:hidden">
-            <span className="sr-only">Mode</span>
-            <select
-              data-testid="mode-select"
-              value={mode}
-              onChange={(e) => setMode(e.target.value as Mode)}
-              className="min-h-11 cursor-pointer rounded-full bg-canvas px-3 text-sm font-semibold text-primary ring-1 ring-line"
-            >
-              <option value="hybrid">Hybrid</option>
-              <option value="rules">Rules only</option>
-            </select>
-          </label>
-          <div
-            role="group"
-            aria-label="Mode"
-            className="hidden rounded-full bg-canvas p-1 ring-1 ring-line sm:flex"
-          >
-            {(["hybrid", "rules"] as Mode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                data-testid={`mode-${m}`}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${mode === m
-                    ? "bg-primary text-white shadow-soft"
-                    : "text-muted hover:text-ink"
-                  }`}
-              >
-                {m === "hybrid" ? "Hybrid" : "Rules only"}
-              </button>
-            ))}
-          </div>
-
           <details
             ref={samplesRef}
             className={`relative ${result ? "max-sm:hidden" : ""}`}
@@ -784,9 +743,7 @@ export default function Home() {
         data-testid="privacy-banner"
         className="mx-4 mt-4 rounded-2xl bg-banner/80 px-4 py-2.5 text-sm text-ink ring-1 ring-line/60 sm:mx-8"
       >
-        {mode === "hybrid"
-          ? "Draft for review: check every item before sending. In Hybrid mode the text is sent to an AI provider."
-          : "Draft for review: check every item before sending. Rules-only mode runs entirely in your browser."}
+        Draft for review: check every item before sending. The text is sent to an AI provider; emails and phone numbers are removed first.
       </p>
 
       {fellBack && result && (
@@ -796,7 +753,7 @@ export default function Home() {
           className="mx-4 mt-2 flex items-center gap-2 rounded-2xl bg-warn-bg px-4 py-2.5 text-sm text-warn sm:mx-8"
         >
           <Icon name="info" className="size-4" /> AI is unavailable, so
-          BriefReady is running in rules-only mode.
+          this review used the built-in rules.
         </p>
       )}
 
