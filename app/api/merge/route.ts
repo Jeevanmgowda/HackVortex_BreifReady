@@ -7,7 +7,7 @@ import { limitRequest } from "@/lib/sharedRateLimit";
 import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { Item, ReviewRequest, type Field } from "@/lib/schema";
-import { WEBSITE_CHECKLIST } from "@/lib/verify";
+import { detectProjectType, WEBSITE_CHECKLIST } from "@/lib/verify";
 
 const CHECKLIST_FIELDS: Field[] = WEBSITE_CHECKLIST.map((spec) => spec.field);
 
@@ -37,13 +37,15 @@ export async function POST(request: Request) {
     if (retryAfter !== null) return rateLimitedResponse(retryAfter);
 
     const { text, answers, mode, prevItems } = parsed.data;
+    // The browser sends the type of the review being updated; older clients get it detected again.
+    const type = parsed.data.projectType ?? detectProjectType(text);
 
     if (mode === "hybrid" && process.env.GEMINI_API_KEY) {
       try {
-        const llmItems = await extractWithLLM(redactPII(answers).redactedText, CHECKLIST_FIELDS);
+        const llmItems = await extractWithLLM(redactPII(answers).redactedText, CHECKLIST_FIELDS, type);
         // Same code gates as /api/review: quotes are checked word-for-word against the answers.
-        const answerItems = finalize(answers, llmItems, "hybrid").items;
-        return NextResponse.json(mergeReview(text, answers, answerItems, prevItems, "hybrid"), { status: 200 });
+        const answerItems = finalize(answers, llmItems, "hybrid", type).items;
+        return NextResponse.json(mergeReview(text, answers, answerItems, prevItems, "hybrid", type), { status: 200 });
       } catch (llmErr) {
         // Privacy rule: never log request text anywhere.
         console.warn("LLM merge extraction failed; falling back to rules mode", {
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json(mergeReview(text, answers, reviewRules(answers).items, prevItems, "rules"), { status: 200 });
+    return NextResponse.json(mergeReview(text, answers, reviewRules(answers, type).items, prevItems, "rules", type), { status: 200 });
   } catch (err) {
     console.error("POST /api/merge failed", {
       message: err instanceof Error ? err.message : "unknown_error",

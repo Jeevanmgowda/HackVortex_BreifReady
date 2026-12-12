@@ -2,7 +2,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // The API allows 10 reviews a minute per client; give each test its own address so the suite never hits it.
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -70,6 +72,21 @@ test("a refresh keeps the review", async ({ page }) => {
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+});
+
+test("a software request gets the software checklist, and the type can be switched", async ({ page }) => {
+  await page.getByTestId("paste-textarea").fill(
+    "Build an AI-powered traffic monitoring platform: integrate CCTV camera feeds, detect vehicles with computer vision, and an admin dashboard.",
+  );
+  await page.getByTestId("review-request-button").click();
+  await expect(page.getByTestId("type-software")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("questions-view")).toContainText("screens or modules");
+
+  await page.getByTestId("type-website").click();
+  await expect(page.getByTestId("type-website")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("questions-view")).toContainText("Home, About");
 });
 
 // WCAG A/AA rules from axe-core, the engine behind Lighthouse's accessibility score.

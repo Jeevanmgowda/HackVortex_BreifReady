@@ -1,5 +1,5 @@
 import { reviewRules } from "@/lib/review";
-import type { ReviewResponse } from "@/lib/schema";
+import type { ProjectType, ReviewResponse } from "@/lib/schema";
 
 export interface AlertMessage {
   message: string;
@@ -51,12 +51,13 @@ export function formatRateLimitError(
  */
 export async function submitHybridReview(
   reqText: string,
+  projectType?: ProjectType,
 ): Promise<HybridReviewOutcome> {
   try {
     const res = await fetch("/api/review", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: reqText, mode: "hybrid" }),
+      body: JSON.stringify({ text: reqText, mode: "hybrid", projectType }),
     });
 
     if (res.status === 429) {
@@ -95,7 +96,7 @@ export async function submitHybridReview(
   } catch {
     return {
       ok: true,
-      response: reviewRules(reqText),
+      response: reviewRules(reqText, projectType),
       fellBack: true,
     };
   }
