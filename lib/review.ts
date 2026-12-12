@@ -1,6 +1,7 @@
 // Verification gates + assembly. Everything after extraction is plain code, never the LLM.
 import checklist from "@/data/checklist.website.json";
 import lexicon from "@/data/lexicon.json";
+import { derive } from "./brief/assemble";
 import { extractRules, type RawItem } from "./rules";
 import { ReviewResponse, type Field, type Impact, type Item } from "./schema";
 
@@ -38,23 +39,7 @@ export function finalize(text: string, raw: RawItem[], modeUsed: "hybrid" | "rul
     return { ...it, impact: f.impact, question: cap(lead.length + f.question.length <= 200 ? lead + f.question : f.question, 200) };
   });
 
-  const label = (f: Field) => FIELDS.find((x) => x.field === f)!.label;
-  const weight = (f: Field) => FIELDS.find((x) => x.field === f)!.weight;
-  const response = {
-    items,
-    brief: items.map((i) => ({
-      field: i.field, label: label(i.field),
-      value: i.label === "confirmed" ? i.quote! : "To be confirmed",
-      quote: i.label === "confirmed" ? i.quote : null,
-      note: i.label === "unclear" && i.quote ? `Client said "${i.quote}"` : null,
-    })),
-    checklist: items.map((i) => ({ field: i.field, label: label(i.field), done: i.label === "confirmed", detail: i.label === "confirmed" ? i.quote : i.label === "unclear" ? `"${i.quote}" needs a firm answer` : null })),
-    // Most costly unknowns first (checklist weight), capped at 8 so it stays one sendable message.
-    questions: items.filter((i) => i.question).sort((a, b) => weight(b.field) - weight(a.field)).slice(0, 8).map((i) => ({ field: i.field, text: i.question!, impact: i.impact! })),
-    clarityScore: items.reduce((s, i) => s + (i.label === "confirmed" ? weight(i.field) : 0), 0),
-    modeUsed,
-  };
-  return ReviewResponse.parse(response);
+  return ReviewResponse.parse({ items, ...derive(items), modeUsed });
 }
 
 export const reviewRules = (text: string) => finalize(text, extractRules(text), "rules");

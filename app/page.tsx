@@ -69,10 +69,14 @@ function highlight(text: string, items: Item[]) {
 }
 
 const briefMd = (r: ReviewResponse) =>
-  "# Project brief (draft)\n\n" + r.brief.map((b) => `- **${b.label}:** ${b.value}${b.note ? ` (${b.note})` : ""}`).join("\n");
-const questionsText = (r: ReviewResponse) => INTRO + "\n\n" + r.questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
+  `# ${r.brief.title}\n\n` +
+  [
+    ...r.brief.confirmed.map((b) => `- **${b.title}:** ${b.quote}`),
+    ...r.brief.toBeConfirmed.map((b) => `- **${b.title} (${b.status}):** ${b.reason}`),
+  ].join("\n");
+const questionsText = (r: ReviewResponse) => INTRO + "\n\n" + r.questions.map((q, i) => `${i + 1}. ${q.question}`).join("\n");
 const checklistMd = (r: ReviewResponse) =>
-  "# Checklist\n\n" + r.checklist.map((c) => `- [${c.done ? "x" : " "}] ${c.label}${c.detail ? `: ${c.detail}` : ""}`).join("\n");
+  "# Checklist\n\n" + r.checklist.map((c) => `- [${c.status === "confirmed" ? "x" : " "}] ${c.title}: ${c.value}`).join("\n");
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -112,7 +116,8 @@ export default function Home() {
         const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, mode }) });
         if (res.status === 400) {
           setLoading(false);
-          return setError((await res.json()).message);
+          const body = await res.json();
+          return setError(typeof body.message === "string" ? body.message : "Enter a request between 10 and 5,000 characters.");
         }
         if (!res.ok) throw new Error(String(res.status));
         r = await res.json();
@@ -299,14 +304,15 @@ export default function Home() {
               <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]">
                 {tab === "items" &&
                   items.map((i) => {
-                    const brief = result.brief.find((b) => b.field === i.field)!;
+                    const brief = result.brief.confirmed.find((b) => b.field === i.field)
+                      ?? result.brief.toBeConfirmed.find((b) => b.field === i.field);
                     return (
                       <article key={i.id} className="flex items-start gap-3 rounded-lg border border-line p-3">
                         <span className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`} aria-hidden="true" />
                         <Badge label={i.label} />
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold">
-                            {brief.label}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
+                            {brief?.title ?? i.field}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
                           </h3>
                           <p className="text-sm text-muted">{i.reason}</p>
                         </div>
@@ -318,12 +324,20 @@ export default function Home() {
                   <>
                     <p className="rounded-lg bg-banner px-3 py-2 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
                     <dl>
-                      {result.brief.map((b) => (
+                      {result.brief.confirmed.map((b) => (
                         <div key={b.field} className="flex gap-4 border-b border-line py-2.5">
-                          <dt className="w-36 shrink-0 text-sm font-semibold">{b.label}</dt>
+                          <dt className="w-36 shrink-0 text-sm font-semibold">{b.title}</dt>
                           <dd className="min-w-0">
-                            <span className={`text-sm font-semibold ${b.quote ? "text-ok" : "text-bad"}`}>{b.value}</span>
-                            {b.note && <span className="block text-xs text-muted">{b.note}</span>}
+                            <span className="text-sm font-semibold text-ok">{b.quote}</span>
+                          </dd>
+                        </div>
+                      ))}
+                      {result.brief.toBeConfirmed.map((b) => (
+                        <div key={b.field} className="flex gap-4 border-b border-line py-2.5">
+                          <dt className="w-36 shrink-0 text-sm font-semibold">{b.title}</dt>
+                          <dd className="min-w-0">
+                            <span className="text-sm font-semibold text-bad">{b.status === "missing" ? "To be confirmed" : b.quote}</span>
+                            <span className="block text-xs text-muted">{b.reason}</span>
                           </dd>
                         </div>
                       ))}
@@ -333,7 +347,7 @@ export default function Home() {
 
                 {tab === "checklist" &&
                   ([true, false] as const).map((done) => {
-                    const rows = result.checklist.filter((c) => c.done === done);
+                    const rows = result.checklist.filter((c) => (c.status === "confirmed") === done);
                     return rows.length ? (
                       <div key={String(done)} className="space-y-2">
                         <h3 className="pt-1 text-xs font-semibold uppercase text-muted">{done ? "Confirmed" : `To be confirmed (${rows.length})`}</h3>
@@ -343,8 +357,8 @@ export default function Home() {
                               {done && <Icon name="check" />}
                             </span>
                             <div>
-                              <p className="text-sm font-medium">{c.label}</p>
-                              {c.detail && <p className="text-xs text-muted">{c.detail}</p>}
+                              <p className="text-sm font-medium">{c.title}</p>
+                              <p className="text-xs text-muted">{c.value}</p>
                             </div>
                           </div>
                         ))}
@@ -360,7 +374,7 @@ export default function Home() {
                         <li key={q.field} className="flex gap-3 rounded-lg border border-line p-3">
                           <span className="text-sm font-bold text-primary">{n + 1}</span>
                           <div>
-                            <p className="text-sm font-medium">{q.text}</p>
+                            <p className="text-sm font-medium">{q.question}</p>
                             <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">{q.impact}</span>
                           </div>
                         </li>

@@ -1,0 +1,39 @@
+import type { ClarityBand, Item, Label } from "../schema";
+import { CHECKLIST_SPEC_BY_FIELD } from "../verify/checklist";
+
+const LABEL_CREDIT: Record<Label, number> = {
+  confirmed: 1.0,
+  unclear: 0,
+  missing: 0,
+};
+
+/**
+ * Computes deterministic Clarity Score (0-100) from checklist item labels.
+ * If multiple items exist for the same field, takes the highest credit for that field.
+ */
+export function computeClarityScore(items: Item[]): number {
+  const bestCreditByField = new Map<string, number>();
+
+  for (const item of items) {
+    if (!CHECKLIST_SPEC_BY_FIELD[item.field]) continue;
+    const credit = LABEL_CREDIT[item.label];
+    const prev = bestCreditByField.get(item.field) ?? 0;
+    if (credit > prev) {
+      bestCreditByField.set(item.field, credit);
+    }
+  }
+
+  let total = 0;
+  for (const [field, credit] of bestCreditByField.entries()) {
+    const weight = CHECKLIST_SPEC_BY_FIELD[field]?.weight ?? 0;
+    total += weight * credit;
+  }
+
+  return Math.max(0, Math.min(100, Math.round(total)));
+}
+
+export function getClarityBand(score: number): ClarityBand {
+  if (score >= 75) return "Ready to quote";
+  if (score >= 40) return "Needs answers";
+  return "Not ready to quote";
+}
