@@ -6,17 +6,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.90.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "zustand": "^5.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
