@@ -103,10 +103,10 @@ describe("lib/rateLimit.ts", () => {
       retryAfterSeconds: 12,
       message: "Too many reviews in a minute. Try again in 12 seconds.",
     });
-    expect(MERGE_SUPPORTS_LOCAL_RULES).toBe(false);
+    expect(MERGE_SUPPORTS_LOCAL_RULES).toBe(true);
   });
 
-  it("handles HTTP 429 on /api/merge with valid Retry-After and without Rules-only tip", async () => {
+  it("handles HTTP 429 on /api/merge with valid Retry-After and the Rules-only tip", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -133,7 +133,7 @@ describe("lib/rateLimit.ts", () => {
       expect(err.info.message).toBe(
         "Too many reviews in a minute. Try again in 28 seconds.",
       );
-      expect(err.info.tip).toBeUndefined();
+      expect(err.info.tip).toBe("Or switch to Rules only, which runs in your browser.");
       return true;
     });
   });
@@ -155,7 +155,7 @@ describe("lib/rateLimit.ts", () => {
       submitAnswerMerge({
         text: original,
         answers: "Budget is $4,000.",
-        mode: "rules",
+        mode: "hybrid",
         prevItems: initial.items,
       }),
     ).rejects.toSatisfy((err: unknown) => {
@@ -164,8 +164,21 @@ describe("lib/rateLimit.ts", () => {
       expect(err.info.message).toBe(
         "Too many reviews in a minute. Try again shortly.",
       );
-      expect(err.info.tip).toBeUndefined();
       return true;
     });
+  });
+
+  it("merges Rules-only answers in the browser without calling /api/merge", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const original = "Build a 5-page bakery site.";
+    const { usedMock } = await submitAnswerMerge({
+      text: original,
+      answers: "Budget is $4,000.",
+      mode: "rules",
+      prevItems: reviewRules(original).items,
+    });
+    expect(usedMock).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

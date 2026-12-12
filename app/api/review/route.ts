@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { extractWithLLM } from "@/lib/llm/client";
+import { checkRateLimit, rateLimitedResponse } from "@/lib/rateLimit";
 import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { ReviewRequest, type Field } from "@/lib/schema";
@@ -34,7 +35,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // TODO(Hunain): wire lib/ratelimit.ts (Upstash sliding window 10/min per IP -> 429)
+    const retryAfter = checkRateLimit(request);
+    if (retryAfter !== null) return rateLimitedResponse(retryAfter);
 
     const { text, mode } = parsed.data;
     const { redactedText } = redactPII(text);
