@@ -33,7 +33,7 @@ export function computeClarityScore(items: Item[]): number {
 }
 
 export function getClarityBand(score: number): ClarityBand {
-  if (score >= 75) return "Ready to quote";
+  if (score >= 80) return "Ready to quote";
   if (score >= 40) return "Needs answers";
   return "Not ready to quote";
 }

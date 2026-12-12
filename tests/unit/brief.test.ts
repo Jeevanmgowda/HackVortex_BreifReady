@@ -16,8 +16,8 @@ describe("lib/brief/clarity.ts", () => {
     expect(getClarityBand(0)).toBe("Not ready to quote");
     expect(getClarityBand(39)).toBe("Not ready to quote");
     expect(getClarityBand(40)).toBe("Needs answers");
-    expect(getClarityBand(74)).toBe("Needs answers");
-    expect(getClarityBand(75)).toBe("Ready to quote");
+    expect(getClarityBand(79)).toBe("Needs answers");
+    expect(getClarityBand(80)).toBe("Ready to quote");
     expect(getClarityBand(100)).toBe("Ready to quote");
   });
 });
