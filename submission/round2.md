@@ -57,6 +57,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 |---|---|
 | Rules-only mode built first, LLM added on top | The core workflow had to run end to end for judges even with no API credits or an outage. The verification gates are the same for both extractors. |
 | Hybrid / Rules only switch removed; one mode with automatic fallback | Users shouldn't have to choose an engine. The AI runs by default, and the rules take over on their own (with a note on screen) if it's unavailable. |
+| Google Gemini instead of the Anthropic (Claude) API in the Round 1 plan | Gemini has a free tier, so the live app costs the team nothing to run. The code checks are the same whichever model suggests the items. |
 | Simple in-memory rate limit instead of Upstash; no Supabase | 10 requests a minute per IP is enough to protect the Gemini quota during judging without another paid service. Client text is still never stored. |
 | Survey and interviews replaced by desk research on 17 public job posts | Real data in the time we had: 16 of 17 posts didn't say who supplies content or give design references, none stated revisions, median Clarity 36/100 (`research/findings.md`). |
 | Test set is 12 synthetic requests, not 30+ real dual-labelled ones | Enough to check the pipeline end to end; the real benchmark is Round 3 work (below). |
