@@ -36,11 +36,11 @@ export function assembleBrief(items: Item[], clarityScore: number): Brief {
         title,
         quote: item.quote,
       });
-    } else if (item.label !== "confirmed") {
+    } else {
       toBeConfirmed.push({
         field: item.field,
         title,
-        status: item.label,
+        status: item.label === "missing" ? "missing" : "unclear",
         reason: item.reason,
         quote: item.quote,
       });
@@ -70,7 +70,7 @@ export function buildChecklistRows(items: Item[]): ChecklistRow[] {
     const item = itemByField.get(spec.field);
     const status = item?.label ?? "missing";
     const value =
-      status !== "missing" && item?.quote ? item.quote : "To be confirmed";
+      status === "confirmed" && item?.quote ? item.quote : "To be confirmed";
 
     return {
       field: spec.field,

@@ -87,9 +87,11 @@ body {
   width: 10px;
   height: 10px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--br-scrollbar-track);
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--br-scrollbar-thumb);
   border-radius: 999px;
@@ -108,6 +110,7 @@ html.theme-switching *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

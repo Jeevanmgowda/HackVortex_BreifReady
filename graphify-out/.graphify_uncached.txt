@@ -1,7 +1,0 @@
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\GSD-STYLE.md
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\PRD.md
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\PROJECT_RULES.md
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\adapters\CLAUDE.md
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\adapters\GEMINI.md
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\adapters\GPT_OSS.md
-C:\Users\jeeva\OneDrive\Desktop\Engineering\Projects\HackVortex_BreifReady\progress.txt
