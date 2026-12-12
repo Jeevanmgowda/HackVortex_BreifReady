@@ -8,8 +8,9 @@ import {
   ReviewResponse,
   type Item,
   type Label,
+  type ProjectType,
 } from "@/lib/schema";
-import { CHECKLIST_SPEC_BY_FIELD } from "@/lib/verify";
+import { checklistFor } from "@/lib/verify";
 
 export interface MergeFieldChange {
   field: string;
@@ -41,12 +42,13 @@ export function computeMergeSummary(
     prevResult.items.map((it) => [it.field, it]),
   );
 
+  const { byField } = checklistFor(nextResult.projectType);
   const changes: MergeFieldChange[] = [];
   for (const nextItem of nextResult.items) {
     const prevItem = prevByField.get(nextItem.field);
     if (prevItem && prevItem.label !== nextItem.label) {
       const title =
-        CHECKLIST_SPEC_BY_FIELD[nextItem.field]?.title ?? nextItem.field;
+        byField[nextItem.field]?.title ?? nextItem.field;
       changes.push({
         field: nextItem.field,
         title,
@@ -74,8 +76,9 @@ export function mockMergeReview(
   originalText: string,
   answers: string,
   prevItems: Item[],
+  type: ProjectType = "website",
 ): ReviewResponse {
-  return mergeReview(originalText, answers, reviewRules(answers).items, prevItems, "rules");
+  return mergeReview(originalText, answers, reviewRules(answers, type).items, prevItems, "rules", type);
 }
 
 const numbersIn = (quote: string) => (quote.match(/\d+/g) ?? []).join(",");
@@ -90,7 +93,9 @@ export function mergeReview(
   answerItems: Item[],
   prevItems: Item[],
   modeUsed: "hybrid" | "rules",
+  type: ProjectType = "website",
 ): ReviewResponse {
+  const { byField } = checklistFor(type);
   const answerByField = new Map<string, Item>(
     answerItems.map((it) => [it.field, it]),
   );
@@ -111,7 +116,7 @@ export function mergeReview(
       if (ans.label !== "confirmed" || !prevNums || !ansNums || prevNums === ansNums) {
         return prev;
       }
-      const spec = CHECKLIST_SPEC_BY_FIELD[prev.field];
+      const spec = byField[prev.field];
       const title = spec?.title ?? prev.field;
       return {
         ...prev,
@@ -136,11 +141,12 @@ export function mergeReview(
     return prev;
   });
 
-  const derived = derive(mergedItems);
+  const derived = derive(mergedItems, type);
   return ReviewResponse.parse({
     items: mergedItems,
     ...derived,
     modeUsed,
+    projectType: type,
   });
 }
 
@@ -165,14 +171,15 @@ export async function submitAnswerMerge(params: {
   text: string;
   answers: string;
   prevItems: Item[];
+  projectType?: ProjectType;
 }): Promise<MergeResult> {
-  const { text, answers, prevItems } = params;
+  const { text, answers, prevItems, projectType = "website" } = params;
 
   try {
     const res = await fetch("/api/merge", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, answers, mode: "hybrid", prevItems }),
+      body: JSON.stringify({ text, answers, mode: "hybrid", prevItems, projectType }),
     });
 
     if (res.status === 429) {
@@ -194,7 +201,7 @@ export async function submitAnswerMerge(params: {
   }
 
   return {
-    response: mockMergeReview(text, answers, prevItems),
+    response: mockMergeReview(text, answers, prevItems, projectType),
     usedMock: true,
   };
 }

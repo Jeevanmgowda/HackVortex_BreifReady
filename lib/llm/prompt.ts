@@ -1,10 +1,13 @@
 // Prompt for the LLM extractor. The model only proposes Item[]; lib/verify/* still checks every quote, vague word and missing field.
-import checklistData from "@/data/checklist.website.json";
+import websiteData from "@/data/checklist.website.json";
+import softwareData from "@/data/checklist.software.json";
 import lexicon from "@/data/lexicon.json";
 import type { Field } from "../schema";
 import type { BuildPromptFn } from "./client";
 
-const WHY = new Map(checklistData.fields.map((f) => [f.field, `${f.label}: ${f.why}`]));
+const why = (data: typeof websiteData) => new Map(data.fields.map((f) => [f.field, `${f.label}: ${f.why}`]));
+const WHY = { website: why(websiteData), software: why(softwareData) };
+const SUBJECT = { website: "a website", software: "a software product (an app, platform, dashboard or system)" };
 const VAGUE_TERMS = lexicon.terms.map((t) => `"${t.term}" (${t.field})`).join(", ");
 
 const EXAMPLE = JSON.stringify([
@@ -13,9 +16,10 @@ const EXAMPLE = JSON.stringify([
 ]);
 
 /** Builds the system + user prompt for extractWithLLM. Matches BuildPromptFn in lib/llm/client.ts. */
-export const buildPrompt: BuildPromptFn = (text: string, checklist: Field[]) => ({
+export const buildPrompt: BuildPromptFn = (text: string, checklist: Field[], type = "website") => ({
   system: [
-    "You read a client's request for a website and sort what they said into checklist fields.",
+    `You read a client's request for ${SUBJECT[type]} and sort what they said into checklist fields.`,
+    ...(type === "software" ? ["Field names keep their website ids, but read them by the descriptions in <checklist>: \"pages\" means screens and modules, \"hosting\" means infrastructure. Never ask about website pages."] : []),
     "Return ONLY a JSON array. No prose, no markdown fences.",
     "",
     "Each element has exactly these keys:",
@@ -37,7 +41,7 @@ export const buildPrompt: BuildPromptFn = (text: string, checklist: Field[]) => 
   ].join("\n"),
   user: [
     "<checklist>",
-    ...checklist.map((f) => `- ${f}: ${WHY.get(f) ?? f}`),
+    ...checklist.map((f) => `- ${f}: ${WHY[type].get(f) ?? f}`),
     "</checklist>",
     // A pasted "</request>" must not close the data block early and let the rest read as instructions.
     `<request>${text.replace(/<(\/?request)/gi, "&lt;$1")}</request>`,

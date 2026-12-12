@@ -5,7 +5,7 @@ import { limitRequest } from "@/lib/sharedRateLimit";
 import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { ReviewRequest, type Field } from "@/lib/schema";
-import { WEBSITE_CHECKLIST } from "@/lib/verify";
+import { detectProjectType, WEBSITE_CHECKLIST } from "@/lib/verify";
 
 const CHECKLIST_FIELDS: Field[] = WEBSITE_CHECKLIST.map((spec) => spec.field);
 
@@ -40,11 +40,12 @@ export async function POST(request: Request) {
     if (retryAfter !== null) return rateLimitedResponse(retryAfter);
 
     const { text, mode } = parsed.data;
+    const type = parsed.data.projectType ?? detectProjectType(text);
     const { redactedText } = redactPII(text);
 
     if (mode === "hybrid" && process.env.GEMINI_API_KEY) {
       try {
-        const llmItems = await extractWithLLM(redactedText, CHECKLIST_FIELDS);
+        const llmItems = await extractWithLLM(redactedText, CHECKLIST_FIELDS, type);
         // The AI only sees redacted text, but quotes are checked against the original the user sees;
         // a quote containing a [REDACTED_*] marker fails the exact-match gate and is flagged for review.
         const response = finalize(
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
             question: it.question,
           })),
           "hybrid",
+          type,
         );
         return NextResponse.json(response, { status: 200 });
       } catch (llmErr) {
@@ -68,7 +70,7 @@ export async function POST(request: Request) {
     }
 
     // Fallback (or explicit mode === "rules"): deterministic rules extractor + verify gates + brief assembly
-    return NextResponse.json(reviewRules(text), { status: 200 });
+    return NextResponse.json(reviewRules(text, type), { status: 200 });
   } catch (err) {
     // Privacy rule: never log request text anywhere.
     console.error("POST /api/review failed", {

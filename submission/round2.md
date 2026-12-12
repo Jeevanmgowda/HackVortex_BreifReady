@@ -22,6 +22,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Quote check: any quote not found word-for-word in the request is downgraded to Unclear and flagged | Done | Unit-tested with an invented quote; matters most once the LLM is connected |
 | Vague-word check (29-word list) | Done | `data/lexicon.json`; 4 words added after the test-set review |
 | 10-field checklist merge (anything skipped becomes Missing) | Done | |
+| Website and software / web app checklists | Done | Detected from the request's wording, shown as "Checked as", and switchable. The software checklist asks about screens and modules, integrations, data, infrastructure and acceptance criteria instead of website pages and hosting (`data/checklist.software.json`) |
 | Draft brief built only from Confirmed items | Done | Everything else reads *To be confirmed*, with the client's vague words shown as a note |
 | Clarity Score 0-100 (sum of confirmed field weights) | Done | With the rules, the Very vague sample scores 10/100, as in the Round 1 worked example; Gemini is stricter and scores it 0 |
 | Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back. Move a question up or down, edit its wording, and copy in a Friendly or Formal tone (the tone changes the opening and closing lines only) |
@@ -38,7 +39,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **API:** `POST /api/review { text, mode }` → items, brief, checklist, questions, clarityScore, modeUsed. Contract in `lib/schema.ts` (Zod).
 - **Extraction:** rules engine in `lib/rules/extractor.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The Gemini extractor feeds the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
-- **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
+- **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` and `checklist.software.json` (10 fields each, with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
 - **Testing:** 12-request labelled test set in `eval/corpus/` plus 67 Vitest tests in 13 files with 96% line coverage of `lib/` (`npm run test:coverage`; CI fails below 90%) and 5 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`), including an axe accessibility scan (WCAG 2.1 A/AA) that finds no serious or critical problems. The Gemini client is unit-tested with a mocked API. CI also scans for committed secrets and checks no API key reaches the browser bundle, and ESLint blocks the shared logic and the page from importing the AI client. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 74 of the hand-labelled gaps (missing-decision recall 100%). The AI path, run against the live site (`npm run eval:hybrid`, results in `eval/hybrid-latest.md`), labels 114 of 120 as expected (95.0%), flags 73 of 74 gaps (98.6%), shows no invented quotes as Confirmed, and answers in 2.8 s median and 3.1 s at the 90th percentile (an earlier run had one 13.6 s outlier). Prompt changes and their results are logged in `eval/prompt-experiments.md`. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
@@ -67,7 +68,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 ## 6. Three major improvements for Round 3
 1. **Answer Merge, many rounds.** Today you can paste one client reply and the answered fields fill in. In Round 3 the tool keeps every reply in one thread, shows which message each answer came from, and drafts the next set of questions, until every field is Confirmed.
 2. **A real, measured benchmark, with the extractor tuned against it.** Collect 50+ real requests (job posts plus requests shared with permission), label each twice, and publish label accuracy, missing-field recall and zero invented quotes. Then tune the prompts, rules and vague-word list against it, with special attention to casual and Indian-English requests.
-3. **Project types beyond websites.** Add checklists, weights and question sets for mobile apps, branding and content projects, with automatic project-type detection. The checklist format already supports this.
+3. **More project types, measured.** Websites and software / web apps are live, detected from keywords. Round 3 adds branding and content projects, replaces keyword detection with a measured classifier, and adds real software requests to the test set so the software checklist has its own accuracy numbers.
 
 ## 7. My role and the part I built
 *These two lines print on your certificate.*

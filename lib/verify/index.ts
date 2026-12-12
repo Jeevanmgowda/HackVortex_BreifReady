@@ -1,4 +1,4 @@
-import type { Item } from "../schema";
+import type { Item, ProjectType } from "../schema";
 import { ensureChecklistFields } from "./checklist";
 import { verifyQuotes } from "./quote";
 import { verifyVague, type VagueLexiconEntry } from "./vague";
@@ -13,12 +13,13 @@ export function runVerifyGates(
   items: Item[],
   text: string,
   lexicon?: readonly VagueLexiconEntry[],
+  type: ProjectType = "website",
 ): Item[] {
   const afterQuotes = verifyQuotes(items, text);
   const afterVague = verifyVague(afterQuotes, lexicon);
-  return ensureChecklistFields(afterVague);
+  return ensureChecklistFields(afterVague, type);
 }
 
-export { ensureChecklistFields, WEBSITE_CHECKLIST, CHECKLIST_SPEC_BY_FIELD } from "./checklist";
+export { ensureChecklistFields, WEBSITE_CHECKLIST, CHECKLIST_SPEC_BY_FIELD, checklistFor, detectProjectType } from "./checklist";
 export { verifyQuotes } from "./quote";
 export { verifyVague, DEFAULT_VAGUE_LEXICON, type VagueLexiconEntry } from "./vague";

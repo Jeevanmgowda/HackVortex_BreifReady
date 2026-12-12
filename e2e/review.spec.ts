@@ -89,6 +89,21 @@ test("the sample menu opens above the sticky score bar", async ({ page }) => {
   }
 });
 
+test("a software request gets the software checklist, and the type can be switched", async ({ page }) => {
+  await page.getByTestId("paste-textarea").fill(
+    "Build an AI-powered traffic monitoring platform: integrate CCTV camera feeds, detect vehicles with computer vision, and an admin dashboard.",
+  );
+  await page.getByTestId("review-request-button").click();
+  await expect(page.getByTestId("type-software")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("questions-view")).toContainText("screens or modules");
+
+  await page.getByTestId("type-website").click();
+  await expect(page.getByTestId("type-website")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("questions-view")).toContainText("Home, About");
+});
+
 // WCAG A/AA rules from axe-core, the engine behind Lighthouse's accessibility score.
 test("no serious or critical accessibility problems, before and after a review", async ({ page }) => {
   const scan = async () => {

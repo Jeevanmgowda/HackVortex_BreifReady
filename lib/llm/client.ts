@@ -1,11 +1,12 @@
 import { GoogleGenAI, type ThinkingLevel } from "@google/genai";
 import { z } from "zod";
-import { Item as ItemSchema, type Field, type Item } from "../schema";
+import { Item as ItemSchema, type Field, type Item, type ProjectType } from "../schema";
 import { buildPrompt } from "./prompt";
 
 export type BuildPromptFn = (
   text: string,
   checklist: Field[],
+  type?: ProjectType,
 ) => { system: string; user: string };
 
 // Per attempt; two attempts keep the worst case at 30 s before the rules fallback.
@@ -49,15 +50,14 @@ function parseItemsJson(rawText: string): Item[] {
 export async function extractWithLLM(
   redactedText: string,
   checklist: Field[],
-  buildPromptFn?: BuildPromptFn,
+  type: ProjectType = "website",
 ): Promise<Item[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
 
-  const promptBuilder = buildPromptFn ?? buildPrompt;
-  const { system, user } = promptBuilder(redactedText, checklist);
+  const { system, user } = buildPrompt(redactedText, checklist, type);
   const client = new GoogleGenAI({ apiKey });
 
   let lastError: unknown;

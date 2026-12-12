@@ -84,9 +84,14 @@ export const Question = z.object({
 });
 export type Question = z.infer<typeof Question>;
 
+export const ProjectType = z.enum(["website", "software"]);
+export type ProjectType = z.infer<typeof ProjectType>;
+
 export const ReviewRequest = z.object({
   text: z.string().trim().min(10).max(5000),
   mode: z.enum(["hybrid", "rules"]).default("hybrid"),
+  // Omit to detect it from the text; send it when the user overrides the detected type.
+  projectType: ProjectType.optional(),
 });
 export type ReviewRequest = z.infer<typeof ReviewRequest>;
 
@@ -97,5 +102,7 @@ export const ReviewResponse = z.object({
   questions: z.array(Question),
   clarityScore: z.number().int().min(0).max(100),
   modeUsed: z.enum(["hybrid", "rules"]),
+  // Older saved drafts have no type; they were all website reviews.
+  projectType: ProjectType.default("website"),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponse>;
