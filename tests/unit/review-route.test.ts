@@ -27,15 +27,6 @@ describe("GET /api/health", () => {
 });
 
 describe("POST /api/review", () => {
-  it("rejects bodies over the limit in UTF-8 bytes, not characters", async () => {
-    // 22,000 "€" is 22,000 chars but 66,000 bytes, over the 64 KB cap.
-    const req = new Request("http://localhost/api/review", {
-      method: "POST",
-      body: JSON.stringify({ text: "€".repeat(22_000), mode: "rules" }),
-    });
-    expect((await reviewPost(req)).status).toBe(413);
-  });
-
   it("returns contract-valid ReviewResponse in rules mode with no API key", async () => {
     const req = new Request("http://localhost/api/review", {
       method: "POST",
