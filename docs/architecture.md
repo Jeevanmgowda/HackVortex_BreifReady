@@ -1,0 +1,131 @@
+# BriefReady Architecture
+
+BriefReady turns a raw, vague client message into a structured project brief, a 10-point checklist, a 0–100 Clarity Score, and prioritized follow-up questions. It supports a local browser-only **Rules-only** mode (the default) and a server-assisted **Hybrid** mode powered by Google Gemini.
+
+> **Key message:** **The AI only suggests. Code checks every quote, so nothing made up can be shown as Confirmed.**
+
+---
+
+## 1. Where things run
+
+```mermaid
+flowchart LR
+  U["User pastes client message"] --> UI["Next.js page<br/>app/page.tsx"]
+  UI -- "Rules only (default)" --> R["Rules extractor<br/>lib/rules/extractor.ts (browser)"]
+  UI -- "Hybrid mode" --> API["POST /api/review<br/>app/api/review/route.ts"]
+  API --> RED["Redact emails & phones<br/>lib/redact.ts"]
+  RED -- "GEMINI_API_KEY set" --> G["Google Gemini<br/>gemini-3.8-flash suggests items"]
+  RED -- "No API key" --> FB["Fall back to rules extractor<br/>modeUsed = rules"]
+  G -- "Timeout / error / bad JSON" --> FB
+  G -- "Valid JSON items" --> V["Verify gates & brief builder<br/>lib/verify + lib/brief"]
+  FB --> V
+  R --> V
+  V --> OUT["Clarity Score · brief · checklist · questions"]
+  OUT --> UI
+  UI -- "Autosave draft text" --> LS[("Browser localStorage<br/>key: briefready-draft")]
+```
+
+Rules-only mode runs completely inside the user's browser without calling the server, while Hybrid mode sends redacted text to Google Gemini on the server and always runs the same deterministic code checks before returning a result.
+
+---
+
+## 2. How an answer is checked
+
+```mermaid
+flowchart TD
+  A["Raw items from rules or Google Gemini<br/>(drop 'other', add lexicon vague hits)"] --> Q["1. Quote check (lib/verify/quote.ts)<br/>Exact substring in original text?<br/>Fail -> label: unclear, needsReview: true"]
+  Q --> W["2. Vague-word check (lib/verify/vague.ts)<br/>Confirmed quote matches 29-term lexicon?<br/>Match -> demote to unclear"]
+  W --> C["3. Checklist merge (lib/verify/checklist.ts)<br/>Any of 10 fields missing -> inject as missing"]
+  C --> B["Brief (lib/brief/assemble.ts)<br/>Confirmed items only; rest go to To be confirmed"]
+  C --> S["Clarity Score 0-100 (lib/brief/clarity.ts)<br/>Sum of weights for confirmed fields only"]
+  C --> QS["0-8 Questions (lib/brief/assemble.ts)<br/>Ranked by impactWeight x fieldWeight x labelBoost"]
+  B & S & QS --> RR["Zod ReviewResponse.parse<br/>lib/review.ts & lib/schema.ts"]
+```
+
+Every AI or rule suggestion must pass three code checks in order—exact quote matching against the original message, vague-word demotion, and 10-field checklist completion—before deterministic code builds the brief, score, and questions.
+
+---
+
+## 3. One Hybrid request end to end
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (app/page.tsx)
+  participant API as POST /api/review
+  participant RED as Redactor (lib/redact.ts)
+  participant LLM as Google Gemini (gemini-3.8-flash)
+  participant VG as Verify Gates and Brief (lib/review.ts)
+
+  alt Rules-only mode (default)
+    B->>B: reviewRules(text) locally (never calls /api/review)
+  else Hybrid mode
+    B->>API: POST /api/review { text, mode: "hybrid" }
+    API->>API: Check body <= 64 KB (413) & Zod 10..5000 chars (400)
+    API->>RED: redactPII(text)
+    RED-->>API: redactedText ([REDACTED_EMAIL], [REDACTED_PHONE])
+
+    alt GEMINI_API_KEY is set
+      API->>LLM: extractWithLLM(redactedText) [15s timeout, 1 retry]
+      alt Gemini returns valid JSON items
+        LLM-->>API: raw items
+        API->>VG: finalize(originalText, rawItems, "hybrid")
+        VG-->>API: Zod-validated ReviewResponse (modeUsed: "hybrid")
+        API-->>B: 200 ReviewResponse
+      else Timeout, API error, or invalid JSON
+        LLM-->>API: error
+        API->>VG: reviewRules(originalText)
+        VG-->>API: Zod-validated ReviewResponse (modeUsed: "rules")
+        API-->>B: 200 ReviewResponse
+      end
+    else GEMINI_API_KEY is missing
+      API->>VG: reviewRules(originalText)
+      VG-->>API: Zod-validated ReviewResponse (modeUsed: "rules")
+      API-->>B: 200 ReviewResponse
+    end
+  end
+```
+
+In Hybrid mode, the server strips emails and phone numbers before calling Google Gemini, checks Gemini's quotes against the original unredacted text, and automatically falls back to the built-in rules if Gemini is unconfigured, slow, or fails.
+
+---
+
+## 4. Layers and boundary rules
+
+```mermaid
+flowchart TB
+  P["Presentation & Browser State<br/>app/page.tsx · app/layout.tsx"] --> API["API Routes<br/>app/api/review/route.ts · app/api/health/route.ts"]
+  API --> D["Pure Domain (browser + server)<br/>lib/schema.ts · lib/review.ts · lib/rules/extractor.ts<br/>lib/verify/* · lib/brief/* · lib/redact.ts · data/*.json"]
+  P -- "Rules-only & client fallback" --> D
+  API --> EXT["External AI Adapter<br/>lib/llm/client.ts · lib/llm/prompt.ts -> @google/genai"]
+  EXT -. "Item schema only" .-> D
+```
+
+The codebase separates the browser interface, API route handlers, pure verification and scoring logic, and the external Gemini adapter so the core checking logic can run identically in both the browser and the server.
+
+### Boundary rules and enforcement
+
+| Boundary rule | Reality in code | Enforced in `eslint.config.mjs`? |
+| --- | --- | --- |
+| UI (`app/page.tsx`) must not import `lib/llm/*` | **Respected** — `app/page.tsx` only imports `@/data/samples.json`, `@/lib/review`, and `@/lib/schema` | **No** — `eslint.config.mjs` only extends `next/core-web-vitals` and `next/typescript` |
+| Domain (`lib/verify/*`, `lib/brief/*`, `lib/rules/*`) stays pure (no Node/network/LLM imports) | **Respected** — pure TypeScript + JSON only (`lib/brief/*` and `lib/rules/extractor.ts` import `lib/verify/checklist.ts` as well as `lib/schema.ts` and `data/*.json`) | **No** — no `no-restricted-imports` rule is configured |
+| Client-side PII redaction before sending to `/api/review` | **Not implemented** — `app/page.tsx` shows a user tip; `redactPII` runs only server-side in `app/api/review/route.ts` | N/A |
+
+---
+
+## 5. Guarantees and limits
+
+| Area | Implemented behavior / limit | Source |
+| --- | --- | --- |
+| Body size cap | `64 KB` (`65,536` bytes/chars) -> HTTP `413` (`payload_too_large`) | `app/api/review/route.ts:11-18` |
+| Malformed JSON | HTTP `400` (`invalid_input`, no internal detail exposed) | `app/api/review/route.ts:19-34` |
+| Request text length | `10` to `5,000` characters (trimmed) -> HTTP `400` (`invalid_input`) | `lib/schema.ts:88`, `app/api/review/route.ts:23-34`, `app/page.tsx:10,148-149` |
+| Rate limiting | **Not implemented** (`TODO(Hunain)` comment for Upstash `10/min` -> `429`; no `lib/ratelimit.ts`) | `app/api/review/route.ts:37` |
+| LLM provider & model | Google Gemini via `@google/genai`, default `gemini-3.8-flash` (`GEMINI_MODEL` override) | `package.json:15`, `lib/llm/client.ts:1,13` |
+| LLM timeout & retry | `15,000 ms` (`15s`) timeout via `AbortController`; `MAX_ATTEMPTS = 2` (1 retry) | `lib/llm/client.ts:11-12,63-92` |
+| PII redaction | Server masks emails (`[REDACTED_EMAIL]`) and phones (`[REDACTED_PHONE]`) before LLM call; quotes verified against original text | `app/api/review/route.ts:40-48`, `lib/redact.ts:25-39` |
+| Checklist fields | `10` fixed fields (`scope`, `pages`, `features`, `content_owner`, `design_refs`, `deadline`, `budget`, `hosting`, `done_criteria`, `revisions`), weights sum to `100`; omitted fields become `missing` | `data/checklist.website.json:5-86`, `lib/verify/checklist.ts:16-52` |
+| Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear`/`missing` = `0`; bands: `>= 75` Ready, `40–74` Needs answers, `< 40` Not ready | `lib/brief/clarity.ts:4-39` |
+| Follow-up questions | `0` to `8` questions (`.slice(0, 8)`), at most 1 per non-confirmed field, ranked by `impactWeight * fieldWeight * labelBoost` (`scope`/`cost`=3, `timeline`=2; `missing`=1.0, `unclear`=0.8) | `lib/brief/assemble.ts:16-20,89-118` |
+| Output contract | Final `ReviewResponse` validated via `ReviewResponse.parse(...)` (Zod) | `lib/review.ts:36`, `lib/schema.ts:93-100` |
+| Persistence | Browser `localStorage` draft (`"briefready-draft"`); nothing persisted on server | `app/page.tsx:12,123-143`, `app/api/review/route.ts:59,69` |
+| Health check | `GET /api/health` returns `{ ok: true, status: "healthy", llm: boolean, timestamp }` | `app/api/health/route.ts:3-5` |
