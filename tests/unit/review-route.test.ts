@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { GET as healthGet } from "@/app/api/health/route";
+import { POST as reviewPost } from "@/app/api/review/route";
+import { ReviewResponse } from "@/lib/schema";
+
+describe("GET /api/health", () => {
+  it("returns 200 healthy", async () => {
+    const res = await healthGet();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.ok).toBe(true);
+    expect(data.status).toBe("healthy");
+  });
+});
+
+describe("POST /api/review", () => {
+  it("returns contract-valid ReviewResponse in rules mode with no API key", async () => {
+    const req = new Request("http://localhost/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: "Hi, we need you to build a website that looks modern, and we need it quickly",
+        mode: "hybrid",
+      }),
+    });
+
+    const res = await reviewPost(req);
+    expect(res.status).toBe(200);
+
+    const json = await res.json();
+    const parsed = ReviewResponse.safeParse(json);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.modeUsed).toBe("rules");
+      expect(parsed.data.checklist).toHaveLength(10);
+      expect(parsed.data.brief.confirmed.some((c) => c.field === "scope")).toBe(true);
+    }
+  });
+
+  it("returns 400 invalid_input when text is over 5000 chars", async () => {
+    const req = new Request("http://localhost/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "a".repeat(5001), mode: "rules" }),
+    });
+
+    const res = await reviewPost(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe("invalid_input");
+  });
+
+  it("returns 400 invalid_input when text is empty or too short", async () => {
+    const req = new Request("http://localhost/api/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "   ", mode: "rules" }),
+    });
+
+    const res = await reviewPost(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe("invalid_input");
+  });
+});

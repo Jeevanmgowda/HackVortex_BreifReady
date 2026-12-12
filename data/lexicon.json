@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "note": "Seed list, not from research yet. Match case-insensitively on whole words. Any confirmed item whose quote contains a term is demoted to unclear with this reason. Add terms heard in interviews.",
+  "terms": [
+    {
+      "term": "modern",
+      "field": "design_refs",
+      "reason": "\"modern\" has no agreed meaning; it needs example sites."
+    },
+    {
+      "term": "clean",
+      "field": "design_refs",
+      "reason": "\"clean\" describes a feeling, not a design."
+    },
+    {
+      "term": "attractive",
+      "field": "design_refs",
+      "reason": "\"attractive\" depends on taste; it needs examples."
+    },
+    {
+      "term": "eye-catching",
+      "field": "design_refs",
+      "reason": "\"eye-catching\" depends on taste; it needs examples."
+    },
+    {
+      "term": "professional",
+      "field": "design_refs",
+      "reason": "\"professional\" can mean many styles."
+    },
+    {
+      "term": "premium",
+      "field": "design_refs",
+      "reason": "\"premium\" sets an expectation with no defined standard."
+    },
+    {
+      "term": "simple",
+      "field": "features",
+      "reason": "\"simple\" does not say which features are in or out."
+    },
+    {
+      "term": "basic",
+      "field": "features",
+      "reason": "\"basic\" does not say which features are in or out."
+    },
+    {
+      "term": "user-friendly",
+      "field": "features",
+      "reason": "\"user-friendly\" has no measurable meaning."
+    },
+    {
+      "term": "like amazon",
+      "field": "features",
+      "reason": "Comparing to a large site hides a huge, unstated feature list."
+    },
+    {
+      "term": "something like",
+      "field": "design_refs",
+      "reason": "A comparison without the actual example is not a reference."
+    },
+    {
+      "term": "and all",
+      "field": "features",
+      "reason": "\"and all\" leaves the rest of the list unstated."
+    },
+    {
+      "term": "etc",
+      "field": "features",
+      "reason": "\"etc\" leaves the rest of the list unstated."
+    },
+    {
+      "term": "few pages",
+      "field": "pages",
+      "reason": "\"few pages\" gives no count or names."
+    },
+    {
+      "term": "some pages",
+      "field": "pages",
+      "reason": "\"some pages\" gives no count or names."
+    },
+    {
+      "term": "quickly",
+      "field": "deadline",
+      "reason": "\"quickly\" gives no calendar date."
+    },
+    {
+      "term": "asap",
+      "field": "deadline",
+      "reason": "\"ASAP\" gives no calendar date."
+    },
+    {
+      "term": "urgent",
+      "field": "deadline",
+      "reason": "\"urgent\" gives no calendar date."
+    },
+    {
+      "term": "soon",
+      "field": "deadline",
+      "reason": "\"soon\" gives no calendar date."
+    },
+    {
+      "term": "at the earliest",
+      "field": "deadline",
+      "reason": "\"at the earliest\" gives no calendar date."
+    },
+    {
+      "term": "cheap",
+      "field": "budget",
+      "reason": "\"cheap\" gives no amount."
+    },
+    {
+      "term": "low budget",
+      "field": "budget",
+      "reason": "\"low budget\" gives no amount."
+    },
+    {
+      "term": "reasonable",
+      "field": "budget",
+      "reason": "\"reasonable\" gives no amount."
+    },
+    {
+      "term": "best price",
+      "field": "budget",
+      "reason": "\"best price\" gives no amount."
+    },
+    {
+      "term": "affordable",
+      "field": "budget",
+      "reason": "\"affordable\" gives no amount."
+    },
+    {
+      "term": "fast",
+      "field": "deadline",
+      "reason": "\"fast\" gives no calendar date."
+    },
+    {
+      "term": "next month",
+      "field": "deadline",
+      "reason": "\"next month\" gives a month, not a date."
+    },
+    {
+      "term": "not much",
+      "field": "budget",
+      "reason": "\"not much\" gives no amount."
+    },
+    {
+      "term": "small budget",
+      "field": "budget",
+      "reason": "\"small budget\" gives no amount."
+    }
+  ]
+}
