@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return NextResponse.json(TOO_LARGE, { status: 413 });
     const raw = await request.text();
-    if (raw.length > MAX_BODY_BYTES) return NextResponse.json(TOO_LARGE, { status: 413 });
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return NextResponse.json(TOO_LARGE, { status: 413 });
     let body: { text?: unknown } | null = null;
     try {
       body = JSON.parse(raw);
