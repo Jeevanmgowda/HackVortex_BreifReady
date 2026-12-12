@@ -73,7 +73,6 @@ export function ReviewPanel({
   const [addingItem, setAddingItem] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Order: Missing, then Unclear, then Confirmed (per copy.md)
   const sortedItems = useMemo(
     () =>
       [...items].sort(
@@ -108,7 +107,7 @@ export function ReviewPanel({
       <div
         role="tablist"
         aria-label="Review sections"
-        className="flex flex-wrap gap-1.5 rounded-lg border border-[#D3E4E1] bg-white p-1.5"
+        className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-surface p-1.5 shadow-card sm:flex"
       >
         {TABS.map((tab, idx) => {
           const isSelected = activeTab === tab.id;
@@ -135,10 +134,10 @@ export function ReviewPanel({
               onClick={() => onTabChange(tab.id)}
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
               className={cn(
-                "min-h-[44px] flex-1 rounded-md px-3 text-sm font-semibold transition-colors whitespace-nowrap",
+                "min-h-[44px] flex-1 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
                 isSelected
-                  ? "bg-[#0F766E] text-white shadow-sm"
-                  : "text-[#475569] hover:bg-[#F0FDFA] hover:text-[#134E4A]",
+                  ? "bg-primary text-primary-fg shadow-sm"
+                  : "text-text-muted hover:bg-surface-secondary hover:text-text-main",
               )}
             >
               {displayLabel}
@@ -154,15 +153,15 @@ export function ReviewPanel({
           aria-labelledby="tab-items"
           className="flex flex-col gap-3"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#475569]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-muted">
               Missing first, then Unclear, then Confirmed
             </span>
             <button
               type="button"
               data-testid="add-item-button"
               onClick={() => setAddingItem(true)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D3E4E1] bg-white px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#F0FDFA]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-primary transition-colors hover:bg-surface-secondary"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Add item</span>

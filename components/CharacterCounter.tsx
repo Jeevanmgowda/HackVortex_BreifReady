@@ -16,7 +16,7 @@ export function CharacterCounter({ count }: CharacterCounterProps) {
       data-testid="character-counter"
       className={cn(
         "inline-flex items-center gap-1.5 text-xs font-medium tabular-nums",
-        isOverLimit ? "text-[#B91C1C]" : "text-[#475569]",
+        isOverLimit ? "text-status-missing" : "text-text-muted",
       )}
     >
       {isOverLimit && <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />}

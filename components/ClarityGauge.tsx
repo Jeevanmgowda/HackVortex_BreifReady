@@ -14,19 +14,19 @@ export function ClarityGauge({ score }: ClarityGaugeProps) {
   const bandStyle =
     clamped >= 80
       ? {
-          badge: "bg-[#DCFCE7] text-[#15803D]",
-          bar: "bg-[#15803D]",
+          badge: "bg-status-confirmed-bg text-status-confirmed",
+          bar: "bg-[#15803D] dark:bg-[#34D399]",
           Icon: Check,
         }
       : clamped >= 40
         ? {
-            badge: "bg-[#FEF3C7] text-[#92400E]",
-            bar: "bg-[#92400E]",
+            badge: "bg-status-unclear-bg text-status-unclear",
+            bar: "bg-[#92400E] dark:bg-[#FBBF24]",
             Icon: HelpCircle,
           }
         : {
-            badge: "bg-[#FEE2E2] text-[#B91C1C]",
-            bar: "bg-[#B91C1C]",
+            badge: "bg-status-missing-bg text-status-missing",
+            bar: "bg-[#B91C1C] dark:bg-[#F87171]",
             Icon: AlertCircle,
           };
 
@@ -36,17 +36,15 @@ export function ClarityGauge({ score }: ClarityGaugeProps) {
     <section
       aria-label="Clarity score"
       data-testid="clarity-gauge"
-      className="rounded-lg border border-[#D3E4E1] bg-white p-4"
+      className="rounded-lg border border-border bg-surface p-4 shadow-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            data-testid="clarity-score-text"
-            className="text-base font-bold text-[#134E4A]"
-          >
-            {COPY.result.clarityLabel(clamped)}
-          </span>
-        </div>
+        <span
+          data-testid="clarity-score-text"
+          className="text-base font-bold text-text-main"
+        >
+          {COPY.result.clarityLabel(clamped)}
+        </span>
         <span
           className={cn(
             "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
@@ -64,10 +62,13 @@ export function ClarityGauge({ score }: ClarityGaugeProps) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={`Clarity score ${clamped} out of 100`}
-        className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#F0FDFA] ring-1 ring-inset ring-[#D3E4E1]"
+        className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-surface-secondary ring-1 ring-inset ring-border"
       >
         <div
-          className={cn("h-full rounded-full transition-all duration-300", bandStyle.bar)}
+          className={cn(
+            "h-full rounded-full transition-all duration-300",
+            bandStyle.bar,
+          )}
           style={{ width: `${clamped}%` }}
         />
       </div>

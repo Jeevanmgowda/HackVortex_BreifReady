@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { Pencil, RefreshCw } from "lucide-react";
 import { COPY } from "@/lib/copy";
 import { buildHighlightSegments } from "@/lib/highlight";
@@ -18,7 +18,7 @@ interface EvidenceTextProps {
   onReReview: () => void;
 }
 
-export function EvidenceText({
+export const EvidenceText = memo(function EvidenceText({
   text,
   items,
   activeItemId,
@@ -47,7 +47,7 @@ export function EvidenceText({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-[#475569]">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
           Original request
         </h2>
         <CharacterCounter count={text.length} />
@@ -56,7 +56,7 @@ export function EvidenceText({
       <div
         ref={containerRef}
         data-testid="evidence-text"
-        className="min-h-[220px] whitespace-pre-wrap break-words rounded-lg border border-[#D3E4E1] bg-white p-4 text-sm leading-7 text-[#134E4A]"
+        className="min-h-[200px] whitespace-pre-wrap break-words rounded-lg border border-border bg-input-bg p-3.5 text-sm leading-7 text-text-main sm:min-h-[240px] sm:p-4"
       >
         {segments.map((seg, idx) => {
           if (!seg.label || !seg.itemId) {
@@ -77,9 +77,9 @@ export function EvidenceText({
               className={cn(
                 "rounded-sm px-0.5 py-0.5 transition-shadow",
                 seg.label === "confirmed"
-                  ? "bg-[#DCFCE7] text-[#15803D] underline decoration-[#15803D] decoration-2 underline-offset-2"
-                  : "bg-[#FEF3C7] text-[#92400E] underline decoration-[#92400E] decoration-dashed decoration-2 underline-offset-2",
-                isActive && "ring-2 ring-[#0F766E] ring-offset-1",
+                  ? "bg-status-confirmed-bg text-status-confirmed underline decoration-status-confirmed decoration-2 underline-offset-2"
+                  : "bg-status-unclear-bg text-status-unclear underline decoration-status-unclear decoration-dashed decoration-2 underline-offset-2",
+                isActive && "ring-2 ring-primary ring-offset-1 ring-offset-surface",
               )}
             >
               <span className="sr-only">
@@ -96,9 +96,9 @@ export function EvidenceText({
           type="button"
           data-testid="edit-request-button"
           onClick={onEditRequest}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D3E4E1] bg-white px-3.5 text-sm font-medium text-[#134E4A] transition-colors hover:bg-[#F0FDFA]"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-text-main transition-colors hover:bg-surface-secondary sm:flex-initial"
         >
-          <Pencil className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+          <Pencil className="h-4 w-4 text-primary" aria-hidden="true" />
           <span>{COPY.empty.editRequestButton}</span>
         </button>
 
@@ -107,7 +107,7 @@ export function EvidenceText({
           data-testid="re-review-button"
           onClick={onReReview}
           disabled={isLoading}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F766E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#115E59] disabled:opacity-50"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover disabled:opacity-50 sm:flex-initial"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           <span>{COPY.empty.reReviewButton}</span>
@@ -115,4 +115,4 @@ export function EvidenceText({
       </div>
     </div>
   );
-}
+});

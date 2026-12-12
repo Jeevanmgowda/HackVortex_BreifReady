@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DashboardIntro } from "@/components/DashboardIntro";
 import { EvidenceText } from "@/components/EvidenceText";
 import { ExportBar } from "@/components/ExportBar";
 import { Header } from "@/components/Header";
@@ -17,6 +18,7 @@ import {
   ToastNotifications,
   type ToastItem,
 } from "@/components/ToastNotifications";
+import samplesData from "@/data/samples.json";
 import { submitReview } from "@/lib/api/reviewClient";
 import { derive } from "@/lib/brief/assemble";
 import { COPY, MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/lib/copy";
@@ -35,41 +37,41 @@ import {
 } from "@/lib/store";
 
 export default function HomePage() {
-  const {
-    text,
-    mode,
-    status,
-    errorMessage,
-    isFallback,
-    isEditingRequest,
-    items,
-    activeItemId,
-    activeTab,
-    checkedFields,
-    questionOrder,
-    questionEdits,
-    hasHydrated,
-    setText,
-    setMode,
-    setActiveItemId,
-    setActiveTab,
-    setIsEditingRequest,
-    setLoading,
-    setError,
-    applyReviewResult,
-    updateItem,
-    acceptItem,
-    deleteItem,
-    addItem,
-    toggleChecklistField,
-    moveQuestion,
-    updateQuestionText,
-    resetDraft,
-  } = useBriefStore();
+  const text = useBriefStore((s) => s.text);
+  const mode = useBriefStore((s) => s.mode);
+  const status = useBriefStore((s) => s.status);
+  const errorMessage = useBriefStore((s) => s.errorMessage);
+  const isFallback = useBriefStore((s) => s.isFallback);
+  const isEditingRequest = useBriefStore((s) => s.isEditingRequest);
+  const items = useBriefStore((s) => s.items);
+  const activeItemId = useBriefStore((s) => s.activeItemId);
+  const activeTab = useBriefStore((s) => s.activeTab);
+  const checkedFields = useBriefStore((s) => s.checkedFields);
+  const questionOrder = useBriefStore((s) => s.questionOrder);
+  const questionEdits = useBriefStore((s) => s.questionEdits);
+  const hasHydrated = useBriefStore((s) => s.hasHydrated);
+
+  const setText = useBriefStore((s) => s.setText);
+  const setMode = useBriefStore((s) => s.setMode);
+  const setActiveItemId = useBriefStore((s) => s.setActiveItemId);
+  const setActiveTab = useBriefStore((s) => s.setActiveTab);
+  const setIsEditingRequest = useBriefStore((s) => s.setIsEditingRequest);
+  const setLoading = useBriefStore((s) => s.setLoading);
+  const setError = useBriefStore((s) => s.setError);
+  const applyReviewResult = useBriefStore((s) => s.applyReviewResult);
+  const updateItem = useBriefStore((s) => s.updateItem);
+  const acceptItem = useBriefStore((s) => s.acceptItem);
+  const deleteItem = useBriefStore((s) => s.deleteItem);
+  const addItem = useBriefStore((s) => s.addItem);
+  const toggleChecklistField = useBriefStore((s) => s.toggleChecklistField);
+  const moveQuestion = useBriefStore((s) => s.moveQuestion);
+  const updateQuestionText = useBriefStore((s) => s.updateQuestionText);
+  const resetDraft = useBriefStore((s) => s.resetDraft);
 
   const [mounted, setMounted] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -87,7 +89,6 @@ export default function HomePage() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Re-derive brief, checklist, questions, clarityScore whenever items change
   const derived = useMemo(() => derive(items), [items]);
   const customizedQuestions = useMemo(
     () =>
@@ -134,6 +135,25 @@ export default function HomePage() {
     [setText, setIsEditingRequest],
   );
 
+  const handleNewBrief = useCallback(() => {
+    resetDraft();
+    setValidationError(null);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+  }, [resetDraft]);
+
+  const handleLoadFirstSample = useCallback(() => {
+    const sample = samplesData.samples[0];
+    if (!sample) return;
+    setText(sample.text);
+    setValidationError(null);
+    setIsEditingRequest(true);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+  }, [setText, setIsEditingRequest]);
+
   const handleCopyBrief = useCallback(async () => {
     const formatted = formatBriefForClipboard(
       derived.brief,
@@ -168,13 +188,16 @@ export default function HomePage() {
     showToast(COPY.export.toasts.markdown);
   }, [derived.brief, derived.clarityScore, customizedQuestions, showToast]);
 
-  const hasResult = mounted && hasHydrated && status === "done" && items.length > 0;
+  const hasResult =
+    mounted && hasHydrated && status === "done" && items.length > 0;
   const showEvidence = hasResult && !isEditingRequest;
+  const hasDraftText = mounted && hasHydrated && text.trim().length > 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F0FDFA]">
+    <div className="flex min-h-screen flex-col bg-page text-text-main">
       <Header
         mode={mode}
+        hasResult={hasResult}
         onModeChange={setMode}
         onSelectSample={handleSelectSample}
       />
@@ -183,13 +206,24 @@ export default function HomePage() {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"
+        className="mx-auto w-full max-w-[1400px] flex-1 px-3 py-5 sm:px-6 lg:px-8"
       >
+        <DashboardIntro
+          hasResult={hasResult}
+          hasDraftText={hasDraftText}
+          textLength={text.length}
+          items={items}
+          clarityScore={derived.clarityScore}
+          onNewBrief={handleNewBrief}
+          onLoadFirstSample={handleLoadFirstSample}
+        />
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left panel: Original Request / Evidence Highlights */}
           <section
+            id="request-panel"
             aria-label="Client request input and evidence"
-            className="rounded-lg border border-[#D3E4E1] bg-white p-4 sm:p-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start"
+            className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start"
           >
             {showEvidence ? (
               <EvidenceText
@@ -206,6 +240,7 @@ export default function HomePage() {
                 text={mounted ? text : ""}
                 isLoading={status === "loading"}
                 validationError={validationError}
+                inputRef={textareaRef}
                 onChange={(val) => {
                   setText(val);
                   if (validationError) setValidationError(null);
@@ -221,6 +256,7 @@ export default function HomePage() {
 
           {/* Right panel: Review Output, Clarity Gauge, Tabs */}
           <section
+            id="review-panel"
             aria-label="Request review results"
             className="flex flex-col gap-4 lg:col-span-7"
           >
@@ -265,7 +301,9 @@ export default function HomePage() {
                   moveQuestion(
                     id,
                     dir,
-                    customizedQuestions.slice(0, COPY.questions.maxCount).map((q) => q.id),
+                    customizedQuestions
+                      .slice(0, COPY.questions.maxCount)
+                      .map((q) => q.id),
                   )
                 }
                 onEditQuestion={updateQuestionText}
@@ -278,7 +316,7 @@ export default function HomePage() {
 
       <ExportBar
         disabled={!hasResult}
-        hasDraft={mounted && text.trim().length > 0}
+        hasDraft={hasDraftText}
         onCopyBrief={handleCopyBrief}
         onCopyQuestions={handleCopyQuestions}
         onCopyChecklist={handleCopyChecklist}

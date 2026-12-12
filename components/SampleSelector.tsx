@@ -57,12 +57,12 @@ export function SampleSelector({ onSelect }: SampleSelectorProps) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D3E4E1] bg-white px-3.5 text-sm font-medium text-[#134E4A] transition-colors hover:bg-[#F0FDFA]"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-text-main transition-colors hover:bg-surface-secondary sm:gap-2 sm:px-3.5 sm:text-sm"
       >
-        <span>{COPY.header.samplesMenu}</span>
+        <span className="whitespace-nowrap">{COPY.header.samplesMenu}</span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 text-[#475569] transition-transform",
+            "h-4 w-4 text-text-muted transition-transform",
             open && "rotate-180",
           )}
           aria-hidden="true"
@@ -74,7 +74,7 @@ export function SampleSelector({ onSelect }: SampleSelectorProps) {
           role="listbox"
           aria-label="Sample client requests"
           data-testid="sample-selector-menu"
-          className="absolute right-0 z-30 mt-2 w-72 rounded-lg border border-[#D3E4E1] bg-white p-1.5 shadow-lg"
+          className="absolute right-0 z-30 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-surface-elevated p-1.5 shadow-lg sm:w-80"
         >
           {SAMPLES.map((sample) => (
             <button
@@ -87,17 +87,17 @@ export function SampleSelector({ onSelect }: SampleSelectorProps) {
                 onSelect(sample.text);
                 setOpen(false);
               }}
-              className="flex min-h-[44px] w-full items-start gap-2.5 rounded-md px-3 py-2 text-left transition-colors hover:bg-[#F0FDFA]"
+              className="flex min-h-[44px] w-full items-start gap-2.5 rounded-md px-3 py-2 text-left transition-colors hover:bg-surface-secondary"
             >
               <FileText
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]"
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[#134E4A]">
+                <div className="text-sm font-semibold text-text-main">
                   {sample.title}
                 </div>
-                <div className="truncate text-xs text-[#475569]">
+                <div className="truncate text-xs text-text-muted">
                   {sample.text}
                 </div>
               </div>

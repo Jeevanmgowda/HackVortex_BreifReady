@@ -16,7 +16,7 @@ export function ModeToggle({ mode, onChange }: ModeToggleProps) {
       role="radiogroup"
       aria-label="Analysis mode"
       data-testid="mode-toggle"
-      className="inline-flex rounded-lg border border-[#D3E4E1] bg-[#F0FDFA] p-1"
+      className="inline-flex rounded-lg border border-border bg-surface-secondary p-1"
     >
       <button
         type="button"
@@ -25,10 +25,10 @@ export function ModeToggle({ mode, onChange }: ModeToggleProps) {
         data-testid="mode-hybrid"
         onClick={() => onChange("hybrid")}
         className={cn(
-          "inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors",
+          "inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
           mode === "hybrid"
-            ? "bg-[#0F766E] text-white shadow-sm"
-            : "text-[#134E4A] hover:bg-white/80",
+            ? "bg-primary text-primary-fg shadow-sm"
+            : "text-text-main hover:bg-surface/80",
         )}
       >
         <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -41,14 +41,14 @@ export function ModeToggle({ mode, onChange }: ModeToggleProps) {
         data-testid="mode-rules"
         onClick={() => onChange("rules")}
         className={cn(
-          "inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors",
+          "inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm",
           mode === "rules"
-            ? "bg-[#0F766E] text-white shadow-sm"
-            : "text-[#134E4A] hover:bg-white/80",
+            ? "bg-primary text-primary-fg shadow-sm"
+            : "text-text-main hover:bg-surface/80",
         )}
       >
         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{COPY.header.modeRules}</span>
+        <span className="whitespace-nowrap">{COPY.header.modeRules}</span>
       </button>
     </div>
   );

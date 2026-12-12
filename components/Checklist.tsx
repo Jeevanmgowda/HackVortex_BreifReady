@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { AlertCircle, Check, HelpCircle } from "lucide-react";
 import { COPY } from "@/lib/copy";
 import type { ChecklistRow } from "@/lib/schema";
@@ -11,20 +12,24 @@ interface ChecklistProps {
   onToggle: (field: string) => void;
 }
 
-export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
+export const Checklist = memo(function Checklist({
+  rows,
+  checkedFields,
+  onToggle,
+}: ChecklistProps) {
   const confirmedRows = rows.filter((r) => r.status === "confirmed");
   const tbcRows = rows.filter((r) => r.status !== "confirmed");
 
   return (
     <div data-testid="checklist-view" className="flex flex-col gap-5">
-      <div className="rounded-lg border border-[#D3E4E1] bg-white p-4">
-        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#15803D]">
+      <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-status-confirmed">
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Confirmed deliverables ({confirmedRows.length})</span>
         </h3>
 
         {confirmedRows.length === 0 ? (
-          <p className="mt-2 text-sm text-[#475569]">
+          <p className="mt-2 text-sm text-text-muted">
             No confirmed deliverables yet. Confirm items in the Items tab to
             check them off here.
           </p>
@@ -37,8 +42,10 @@ export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
                   <label
                     data-testid={`checklist-confirmed-${row.field}`}
                     className={cn(
-                      "flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-[#D3E4E1] px-3 py-2.5 transition-colors",
-                      checked ? "bg-[#DCFCE7]/50" : "bg-white hover:bg-[#F0FDFA]",
+                      "flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors",
+                      checked
+                        ? "border-status-confirmed-border/60 bg-status-confirmed-tint"
+                        : "bg-surface hover:bg-surface-secondary",
                     )}
                   >
                     <input
@@ -46,22 +53,22 @@ export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
                       data-testid={`checklist-checkbox-${row.field}`}
                       checked={checked}
                       onChange={() => onToggle(row.field)}
-                      className="mt-1 h-4 w-4 shrink-0 rounded border-[#D3E4E1] text-[#0F766E] accent-[#0F766E]"
+                      className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-[#0F766E] dark:accent-[#5EEAD4]"
                     />
                     <div className="min-w-0 flex-1 text-sm">
                       <div
                         className={cn(
-                          "font-semibold text-[#134E4A]",
+                          "font-semibold text-text-main",
                           checked && "line-through opacity-75",
                         )}
                       >
                         {row.title}
                       </div>
-                      <div className="text-xs text-[#475569]">
+                      <div className="break-words text-xs text-text-muted">
                         &ldquo;{row.value}&rdquo;
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[#F0FDFA] px-2 py-0.5 text-xs font-medium text-[#475569]">
+                    <span className="shrink-0 rounded-full bg-surface-secondary px-2 py-0.5 text-xs font-medium text-text-muted ring-1 ring-inset ring-border">
                       {row.weight} pts
                     </span>
                   </label>
@@ -72,14 +79,14 @@ export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
         )}
       </div>
 
-      <div className="rounded-lg border border-[#D3E4E1] bg-white p-4">
-        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#92400E]">
+      <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-status-unclear">
           <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
           <span>To be confirmed ({tbcRows.length})</span>
         </h3>
 
         {tbcRows.length === 0 ? (
-          <p className="mt-2 text-sm text-[#475569]">
+          <p className="mt-2 text-sm text-text-muted">
             All 10 deliverables are confirmed.
           </p>
         ) : (
@@ -88,13 +95,13 @@ export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
               <li
                 key={row.field}
                 data-testid={`checklist-tbc-${row.field}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D3E4E1] bg-[#F0FDFA]/50 px-3 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-secondary/70 px-3 py-2.5 text-sm"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-[#134E4A]">
+                <div className="min-w-0 flex-1 break-words">
+                  <div className="font-semibold text-text-main">
                     {row.title}
                   </div>
-                  <div className="text-xs text-[#475569]">
+                  <div className="text-xs text-text-muted">
                     {row.status === "unclear" &&
                     row.value !== COPY.result.missingValue
                       ? `"${row.value}"`
@@ -104,8 +111,8 @@ export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
                 <span
                   className={
                     row.status === "unclear"
-                      ? "inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
-                      : "inline-flex items-center gap-1 rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-xs font-semibold text-[#B91C1C]"
+                      ? "inline-flex shrink-0 items-center gap-1 rounded-full bg-status-unclear-bg px-2.5 py-0.5 text-xs font-semibold text-status-unclear"
+                      : "inline-flex shrink-0 items-center gap-1 rounded-full bg-status-missing-bg px-2.5 py-0.5 text-xs font-semibold text-status-missing"
                   }
                 >
                   {row.status === "unclear" ? (
@@ -126,4 +133,4 @@ export function Checklist({ rows, checkedFields, onToggle }: ChecklistProps) {
       </div>
     </div>
   );
-}
+});
