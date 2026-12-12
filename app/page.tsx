@@ -1,0 +1,369 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import samples from "@/data/samples.json";
+import { reviewRules } from "@/lib/review";
+import type { Item, Label, ReviewResponse } from "@/lib/schema";
+
+type Mode = "hybrid" | "rules";
+type Tab = "items" | "brief" | "checklist" | "questions";
+const MAX = 5000;
+const DRAFT_KEY = "briefready-draft";
+const INTRO = "Thanks for reaching out. A few quick questions so I can give you an accurate quote:";
+
+// Lucide icon paths (no icon dependency needed for five icons)
+const ICONS = {
+  check: <path d="M20 6 9 17l-5-5" />,
+  help: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></>,
+  alert: <><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></>,
+  info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></>,
+  chevron: <path d="m6 9 6 6 6-6" />,
+};
+function Icon({ name, className = "size-3.5" }: { name: keyof typeof ICONS; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+const LABEL: Record<Label, { word: string; icon: keyof typeof ICONS; text: string; bg: string; bar: string; mark: string }> = {
+  missing: { word: "Missing", icon: "alert", text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad", mark: "" },
+  unclear: { word: "Unclear", icon: "help", text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn", mark: "bg-warn-bg border-b-2 border-warn" },
+  confirmed: { word: "Confirmed", icon: "check", text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok", mark: "bg-ok-bg border-b-2 border-ok" },
+};
+const ORDER: Label[] = ["missing", "unclear", "confirmed"];
+
+function Badge({ label }: { label: Label }) {
+  const l = LABEL[label];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${l.text} ${l.bg}`}>
+      <Icon name={l.icon} />
+      {l.word}
+    </span>
+  );
+}
+
+function clarityText(n: number) {
+  return `Clarity ${n}/100: ${n < 40 ? "not ready to quote" : n < 80 ? "needs a few answers" : "ready to quote"}`;
+}
+
+/** Splits the request into plain and highlighted runs, one per quoted item. */
+function highlight(text: string, items: Item[]) {
+  const spans = items
+    .filter((i) => i.quote && i.label !== "missing")
+    .map((i) => ({ start: text.indexOf(i.quote!), end: text.indexOf(i.quote!) + i.quote!.length, label: i.label, field: i.field }))
+    .filter((s) => s.start >= 0)
+    .sort((a, b) => a.start - b.start);
+  const out: { text: string; label?: Label; key: string }[] = [];
+  let at = 0;
+  for (const s of spans) {
+    if (s.start < at) continue; // overlapping quote: the earlier one keeps the highlight
+    if (s.start > at) out.push({ text: text.slice(at, s.start), key: `t${at}` });
+    out.push({ text: text.slice(s.start, s.end), label: s.label, key: s.field });
+    at = s.end;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), key: `t${at}` });
+  return out;
+}
+
+const briefMd = (r: ReviewResponse) =>
+  "# Project brief (draft)\n\n" + r.brief.map((b) => `- **${b.label}:** ${b.value}${b.note ? ` (${b.note})` : ""}`).join("\n");
+const questionsText = (r: ReviewResponse) => INTRO + "\n\n" + r.questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
+const checklistMd = (r: ReviewResponse) =>
+  "# Checklist\n\n" + r.checklist.map((c) => `- [${c.done ? "x" : " "}] ${c.label}${c.detail ? `: ${c.detail}` : ""}`).join("\n");
+
+export default function Home() {
+  const [text, setText] = useState("");
+  const [mode, setMode] = useState<Mode>("rules");
+  const [result, setResult] = useState<ReviewResponse | null>(null);
+  const [reviewed, setReviewed] = useState("");
+  const [editing, setEditing] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fellBack, setFellBack] = useState(false);
+  const [tab, setTab] = useState<Tab>("items");
+  const [toast, setToast] = useState("");
+  const samplesRef = useRef<HTMLDetailsElement>(null);
+
+  // Draft lives only in this browser.
+  useEffect(() => {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage after hydration
+    if (saved) setText(saved);
+  }, []);
+  useEffect(() => {
+    if (text) localStorage.setItem(DRAFT_KEY, text);
+    else localStorage.removeItem(DRAFT_KEY);
+  }, [text]);
+
+  async function review() {
+    setError(null);
+    if (text.trim().length < 10) return setError("Paste at least a sentence so there is something to review.");
+    if (text.length > MAX) return setError("This request is over 5,000 characters. Shorten it and try again.");
+    setLoading(true);
+    let r: ReviewResponse;
+    let fb = false;
+    if (mode === "rules") {
+      r = reviewRules(text);
+    } else {
+      try {
+        const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, mode }) });
+        if (res.status === 400) {
+          setLoading(false);
+          return setError((await res.json()).message);
+        }
+        if (!res.ok) throw new Error(String(res.status));
+        r = await res.json();
+        fb = r.modeUsed === "rules";
+      } catch {
+        r = reviewRules(text); // server or AI down: same checks, run locally
+        fb = true;
+      }
+    }
+    setResult(r);
+    setReviewed(text);
+    setEditing(false);
+    setFellBack(fb);
+    setTab("items");
+    setLoading(false);
+  }
+
+  async function copy(content: string, msg: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setToast(msg);
+    } catch {
+      setToast("Copy failed. Select the text and copy it by hand.");
+    }
+    setTimeout(() => setToast(""), 2500);
+  }
+
+  function download() {
+    if (!result) return;
+    const md = [briefMd(result), "## Questions for the client\n\n" + questionsText(result), checklistMd(result)].join("\n\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+    a.download = "brief.md";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setToast("Downloaded brief.md");
+    setTimeout(() => setToast(""), 2500);
+  }
+
+  const stale = result && text !== reviewed;
+  const items = result ? [...result.items].sort((a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label)) : [];
+  const btn = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
+  const primary = `${btn} bg-primary text-white hover:bg-[#115e59]`;
+  const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
+        <h1 className="text-xl font-bold text-primary">BriefReady</h1>
+        <div className="flex items-center gap-3">
+          <div role="group" aria-label="Mode" className="flex rounded-lg border border-line p-0.5">
+            {(["hybrid", "rules"] as Mode[]).map((m) => (
+              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-9 rounded-md px-3 text-sm font-semibold cursor-pointer ${mode === m ? "bg-primary text-white" : "text-muted hover:text-ink"}`}>
+                {m === "hybrid" ? "Hybrid" : "Rules only"}
+              </button>
+            ))}
+          </div>
+          <details ref={samplesRef} className="relative">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink">
+              Try a sample <Icon name="chevron" className="size-4" />
+            </summary>
+            <ul className="absolute right-0 z-10 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+              {samples.samples.map((s) => (
+                <li key={s.id}>
+                  <button
+                    className="w-full rounded-md px-3 py-2.5 text-left text-sm hover:bg-canvas cursor-pointer"
+                    onClick={() => {
+                      setText(s.text);
+                      setEditing(true);
+                      setError(null);
+                      samplesRef.current?.removeAttribute("open");
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      </header>
+
+      <p className="bg-banner px-4 py-2 text-sm text-ink sm:px-8">
+        {mode === "hybrid"
+          ? "Draft for review: check every item before sending. In Hybrid mode the text is sent to an AI provider."
+          : "Draft for review: check every item before sending. Rules-only mode runs entirely in your browser."}
+      </p>
+      {fellBack && result && (
+        <p role="status" className="flex items-center gap-2 border-b border-line bg-warn-bg px-4 py-2 text-sm text-warn sm:px-8">
+          <Icon name="info" className="size-4" /> AI is unavailable, so BriefReady is running in rules-only mode.
+        </p>
+      )}
+
+      <main className="grid flex-1 gap-4 p-4 sm:p-8 lg:grid-cols-2">
+        {/* Request */}
+        <section aria-labelledby="req-h" className="flex flex-col rounded-lg border border-line bg-surface p-5">
+          <h2 id="req-h" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Original request</h2>
+          {editing || !result ? (
+            <>
+              <label htmlFor="req" className="sr-only">Client request</label>
+              <textarea
+                id="req"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Paste the client's message here, exactly as they sent it."
+                className="min-h-64 flex-1 resize-none rounded-lg border border-line p-3 text-base leading-relaxed focus:border-primary focus:outline-none"
+                aria-describedby="req-tip req-count"
+              />
+              <p id="req-tip" className="mt-2 text-xs text-muted">Tip: remove names, phone numbers and emails before pasting.</p>
+            </>
+          ) : (
+            <div className="flex-1">
+              <p className="text-lg leading-loose">
+                {highlight(reviewed, result.items).map((s) =>
+                  s.label ? (
+                    <mark key={s.key} className={`rounded px-0.5 text-ink ${LABEL[s.label].mark}`} title={LABEL[s.label].word}>
+                      {s.text}
+                    </mark>
+                  ) : (
+                    <span key={s.key}>{s.text}</span>
+                  ),
+                )}
+              </p>
+              <button onClick={() => setEditing(true)} className="mt-3 text-sm font-semibold text-primary underline cursor-pointer">
+                Edit request
+              </button>
+            </div>
+          )}
+          {error && <p role="alert" className="mt-3 rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad">{error}</p>}
+          <div className="mt-4 flex items-center justify-between">
+            <span id="req-count" className={`text-xs ${text.length > MAX ? "font-semibold text-bad" : "text-muted"}`}>{text.length} / {MAX}</span>
+            <button onClick={review} disabled={loading} className={primary}>
+              {loading ? "Reading the request..." : stale ? "Review again" : "Review request"}
+            </button>
+          </div>
+        </section>
+
+        {/* Result */}
+        <section aria-labelledby="res-h" aria-busy={loading} className="flex flex-col rounded-lg border border-line bg-surface p-5">
+          {!result ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-muted">
+              <h2 id="res-h" className="text-lg font-semibold text-ink">Your checked brief appears here</h2>
+              <p className="max-w-sm text-sm">Paste a client message, or pick one from Try a sample, then select Review request. Each item is marked Confirmed, Unclear or Missing, with the client&apos;s own words as evidence.</p>
+            </div>
+          ) : (
+            <>
+              <h2 id="res-h" className={`text-xl font-bold ${result.clarityScore < 40 ? "text-bad" : result.clarityScore < 80 ? "text-warn" : "text-ok"}`}>
+                {clarityText(result.clarityScore)}
+              </h2>
+              <div className="mt-2 h-2 rounded-full bg-line" role="meter" aria-label="Clarity score" aria-valuenow={result.clarityScore} aria-valuemin={0} aria-valuemax={100}>
+                <div className={`h-2 rounded-full ${result.clarityScore < 40 ? "bg-bad" : result.clarityScore < 80 ? "bg-warn" : "bg-ok"}`} style={{ width: `${result.clarityScore}%` }} />
+              </div>
+              {stale && <p className="mt-2 text-xs text-muted">The request has changed since this review. Select Review again to update it.</p>}
+
+              <div role="tablist" aria-label="Result views" className="mt-4 flex gap-4 border-b border-line">
+                {(["items", "brief", "checklist", "questions"] as Tab[]).map((t) => (
+                  <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px min-h-11 border-b-2 text-sm cursor-pointer ${tab === t ? "border-primary font-semibold text-primary" : "border-transparent font-medium text-muted hover:text-ink"}`}>
+                    {t === "questions" ? `Questions (${result.questions.length})` : t[0].toUpperCase() + t.slice(1)}
+                  </button>
+                ))}
+              </div>
+
+              <div role="tabpanel" className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]">
+                {tab === "items" &&
+                  items.map((i) => {
+                    const brief = result.brief.find((b) => b.field === i.field)!;
+                    return (
+                      <article key={i.id} className="flex items-start gap-3 rounded-lg border border-line p-3">
+                        <span className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`} aria-hidden="true" />
+                        <Badge label={i.label} />
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold">
+                            {brief.label}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
+                          </h3>
+                          <p className="text-sm text-muted">{i.reason}</p>
+                        </div>
+                      </article>
+                    );
+                  })}
+
+                {tab === "brief" && (
+                  <>
+                    <p className="rounded-lg bg-banner px-3 py-2 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
+                    <dl>
+                      {result.brief.map((b) => (
+                        <div key={b.field} className="flex gap-4 border-b border-line py-2.5">
+                          <dt className="w-36 shrink-0 text-sm font-semibold">{b.label}</dt>
+                          <dd className="min-w-0">
+                            <span className={`text-sm font-semibold ${b.quote ? "text-ok" : "text-bad"}`}>{b.value}</span>
+                            {b.note && <span className="block text-xs text-muted">{b.note}</span>}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </>
+                )}
+
+                {tab === "checklist" &&
+                  ([true, false] as const).map((done) => {
+                    const rows = result.checklist.filter((c) => c.done === done);
+                    return rows.length ? (
+                      <div key={String(done)} className="space-y-2">
+                        <h3 className="pt-1 text-xs font-semibold uppercase text-muted">{done ? "Confirmed" : `To be confirmed (${rows.length})`}</h3>
+                        {rows.map((c) => (
+                          <div key={c.field} className="flex items-center gap-3 rounded-lg border border-line p-3">
+                            <span className={`flex size-5 shrink-0 items-center justify-center rounded border-2 ${done ? "border-primary bg-primary text-white" : "border-muted"}`} aria-label={done ? "Done" : "Open"} role="img">
+                              {done && <Icon name="check" />}
+                            </span>
+                            <div>
+                              <p className="text-sm font-medium">{c.label}</p>
+                              {c.detail && <p className="text-xs text-muted">{c.detail}</p>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null;
+                  })}
+
+                {tab === "questions" && (
+                  <>
+                    <p className="text-sm text-muted">{result.questions.length} questions, most important first. Copy and send as one message.</p>
+                    <ol className="space-y-2">
+                      {result.questions.map((q, n) => (
+                        <li key={q.field} className="flex gap-3 rounded-lg border border-line p-3">
+                          <span className="text-sm font-bold text-primary">{n + 1}</span>
+                          <div>
+                            <p className="text-sm font-medium">{q.text}</p>
+                            <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">{q.impact}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    {result.questions.length === 0 && <p className="text-sm">Nothing left to ask: every item is confirmed.</p>}
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+
+      <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 sm:px-8">
+        <button disabled={!result} onClick={() => result && copy(briefMd(result), "Brief copied")} className={primary}>Copy brief</button>
+        <button disabled={!result} onClick={() => result && copy(questionsText(result), "Questions copied")} className={secondary}>Copy questions</button>
+        <button disabled={!result} onClick={() => result && copy(checklistMd(result), "Checklist copied")} className={secondary}>Copy checklist</button>
+        <button disabled={!result} onClick={download} className={secondary}>Download .md</button>
+        <span className="ml-auto text-xs text-muted">{text ? "Draft saved in this browser" : ""}</span>
+      </footer>
+
+      <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2">
+        {toast && <p className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lg">{toast}</p>}
+      </div>
+    </div>
+  );
+}
