@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "projectType": "website",
+  "clarityRule": "clarityScore = sum of weight for every field labelled confirmed. Unclear and missing add 0. Weights sum to 100.",
+  "fields": [
+    {
+      "field": "scope",
+      "label": "Deliverable",
+      "weight": 10,
+      "impact": "scope",
+      "why": "Says what is being built. Without it nothing else can be quoted.",
+      "question": "What exactly should we build: a new website, a redesign, or changes to an existing site?"
+    },
+    {
+      "field": "pages",
+      "label": "Pages",
+      "weight": 12,
+      "impact": "cost",
+      "why": "Page count drives effort and price more than anything else.",
+      "question": "Which pages do you need (for example Home, About, Services, Contact)?"
+    },
+    {
+      "field": "features",
+      "label": "Features",
+      "weight": 14,
+      "impact": "cost",
+      "why": "Forms, booking, payments or logins can multiply the work.",
+      "question": "Beyond showing information, do you need anything else, such as forms, booking, payments or logins?"
+    },
+    {
+      "field": "content_owner",
+      "label": "Content owner",
+      "weight": 8,
+      "impact": "timeline",
+      "why": "Waiting on text and photos is the most common cause of delay.",
+      "question": "Will you provide the text and images, or should we write and source them?"
+    },
+    {
+      "field": "design_refs",
+      "label": "Design references",
+      "weight": 8,
+      "impact": "scope",
+      "why": "Words like modern mean different things to each person; examples settle it.",
+      "question": "Can you share 2 or 3 websites whose look you like?"
+    },
+    {
+      "field": "deadline",
+      "label": "Deadline",
+      "weight": 14,
+      "impact": "timeline",
+      "why": "A date decides whether the job is possible at all and what it costs.",
+      "question": "By what date must the site be live, and is that date fixed?"
+    },
+    {
+      "field": "budget",
+      "label": "Budget",
+      "weight": 14,
+      "impact": "cost",
+      "why": "Without a range you cannot tell whether the request fits before quoting.",
+      "question": "What budget range do you have in mind for this project?"
+    },
+    {
+      "field": "hosting",
+      "label": "Hosting and domain",
+      "weight": 6,
+      "impact": "cost",
+      "why": "Who buys and runs the domain and hosting is often forgotten until launch.",
+      "question": "Do you already have a domain and hosting, or should we set them up?"
+    },
+    {
+      "field": "done_criteria",
+      "label": "Definition of done",
+      "weight": 8,
+      "impact": "scope",
+      "why": "An agreed finish line prevents endless changes.",
+      "question": "What must be true for you to call the website finished?"
+    },
+    {
+      "field": "revisions",
+      "label": "Revisions",
+      "weight": 6,
+      "impact": "cost",
+      "why": "An agreed number of revision rounds keeps changes from becoming unpaid work.",
+      "question": "How many rounds of changes do you expect after the first version?"
+    }
+  ]
+}

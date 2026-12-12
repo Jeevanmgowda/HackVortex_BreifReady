@@ -3,7 +3,7 @@ import { CHECKLIST_SPEC_BY_FIELD } from "../verify/checklist";
 
 const LABEL_CREDIT: Record<Label, number> = {
   confirmed: 1.0,
-  unclear: 0.4,
+  unclear: 0,
   missing: 0,
 };
 

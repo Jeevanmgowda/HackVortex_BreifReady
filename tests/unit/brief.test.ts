@@ -6,9 +6,9 @@ import { derive } from "@/lib/brief/assemble";
 
 describe("lib/brief/clarity.ts", () => {
   it("computes deterministic Clarity Score for worked example", () => {
-    // scope (15 * 1.0) + design_refs (8 * 0.4 = 3.2) + deadline (12 * 0.4 = 4.8) = 23
+    // scope (10 * 1.0) + unclear (0) + missing (0) = 10
     const score = computeClarityScore(MOCK_REVIEW_RESPONSE.items);
-    expect(score).toBe(23);
+    expect(score).toBe(10);
     expect(getClarityBand(score)).toBe("Not ready to quote");
   });
 
@@ -26,7 +26,7 @@ describe("lib/brief/assemble.ts", () => {
   it("derives brief, 10 checklist rows, and max 8 ranked questions from items", () => {
     const result = derive(MOCK_REVIEW_RESPONSE.items);
 
-    expect(result.clarityScore).toBe(23);
+    expect(result.clarityScore).toBe(10);
     expect(result.brief.confirmed).toHaveLength(1);
     expect(result.brief.confirmed[0].quote).toBe("build a website");
     expect(result.brief.toBeConfirmed).toHaveLength(9);

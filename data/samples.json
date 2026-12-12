@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "note": "Written by the team as demo examples. source is synthetic: these are NOT research data and must not be counted in the test set.",
+  "samples": [
+    {
+      "id": "sample_vague",
+      "title": "Very vague",
+      "source": "synthetic",
+      "text": "Hi, we need you to build a website that looks modern, and we need it quickly."
+    },
+    {
+      "id": "sample_shop",
+      "title": "Small shop",
+      "source": "synthetic",
+      "text": "Hello sir, I run a bakery in Jayanagar. I want a website with Home, Menu and Contact pages and a form for cake orders. I will send the photos and menu. Budget around 15000 rupees. Need it before 5 January because of the new year sale. Something simple and attractive please."
+    },
+    {
+      "id": "sample_agency",
+      "title": "Mostly clear",
+      "source": "synthetic",
+      "text": "We are a 4-person accounting firm. We need a 5-page website: Home, Services, Team, Blog and Contact. We will write all the text; please use our existing logo and colours. We already own the domain and have hosting with GoDaddy. Budget is 40,000 to 50,000 INR and the site must be live by 31 January. We expect two rounds of changes. Done means all pages are live, the contact form emails us, and it works on phones."
+    }
+  ]
+}
