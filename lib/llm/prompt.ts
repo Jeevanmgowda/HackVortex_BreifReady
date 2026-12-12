@@ -25,7 +25,7 @@ export const buildPrompt: BuildPromptFn = (text: string, checklist: Field[]) => 
     "1. Return exactly one item per checklist field, in checklist order. Add \"other\" items only for important points that fit no field.",
     "2. quote is copied character for character from <request>: same spelling, case, punctuation and spacing. Never fix typos or paraphrase. Keep it short (one clause or sentence). Use null only when label is \"missing\".",
     "3. confirmed = the client states it plainly and specifically (a number, a date, an amount, named pages or features).",
-    "4. unclear = the client mentions it but vaguely, as a maybe, as a range, or with a word like " + VAGUE_TERMS + ".",
+    "4. unclear = the client mentions it but vaguely, as a maybe, as a range, or with a word like " + VAGUE_TERMS + ". Exception: a page count given as a range (for example \"4-5 pages\") is confirmed.",
     "5. missing = the request does not mention it at all.",
     "6. Never invent or assume anything the client did not write. When in doubt between confirmed and unclear, choose unclear.",
     "7. reason says in plain words why you chose the label.",
