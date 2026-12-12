@@ -53,7 +53,11 @@ test("questions can be reordered, edited and copied in a formal tone", async ({ 
   await page.getByTestId("question-save-button").click();
   await expect(list.nth(0)).toContainText("What pages do you need, by name?");
 
+  await expect(page.getByTestId("tone-intro")).toContainText("Thanks for reaching out");
   await page.getByTestId("tone-formal").click();
+  // The on-screen message changes with the tone, not only the copied text.
+  await expect(page.getByTestId("tone-intro")).toContainText("Thank you for your enquiry");
+  await expect(page.getByTestId("tone-close")).toHaveText("Kind regards");
   await page.getByTestId("questions-copy-button").click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("Thank you for your enquiry");

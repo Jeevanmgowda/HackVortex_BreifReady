@@ -1609,6 +1609,9 @@ export default function Home() {
                         </div>
                       )}
                     </div>
+                    {result.questions.length > 0 && (
+                      <p data-testid="tone-intro" className="text-sm text-ink">{TONES[msgTone].intro}</p>
+                    )}
                     <ol className="space-y-2">
                       {orderedQs.map((q, n) => (
                         <li
@@ -1698,6 +1701,9 @@ export default function Home() {
                         </li>
                       ))}
                     </ol>
+                    {result.questions.length > 0 && (
+                      <p data-testid="tone-close" className="text-sm text-ink">{TONES[msgTone].close}</p>
+                    )}
                     {result.questions.length === 0 && (
                       <p className="text-sm">
                         Nothing left to ask: every item is confirmed.
