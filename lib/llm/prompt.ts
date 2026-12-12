@@ -39,6 +39,7 @@ export const buildPrompt: BuildPromptFn = (text: string, checklist: Field[]) => 
     "<checklist>",
     ...checklist.map((f) => `- ${f}: ${WHY.get(f) ?? f}`),
     "</checklist>",
-    `<request>${text}</request>`,
+    // A pasted "</request>" must not close the data block early and let the rest read as instructions.
+    `<request>${text.replace(/<(\/?request)/gi, "&lt;$1")}</request>`,
   ].join("\n"),
 });

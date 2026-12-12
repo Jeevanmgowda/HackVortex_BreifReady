@@ -39,7 +39,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **Extraction:** rules engine in `lib/rules/extractor.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The Gemini extractor feeds the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
 - **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
-- **Testing:** 12-request labelled test set in `eval/corpus/` plus 62 Vitest tests in 12 files (`npm test`); the Gemini client is tested with a mocked API, not live calls. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
+- **Testing:** 12-request labelled test set in `eval/corpus/` plus 64 Vitest tests in 12 files (`npm test`) and 2 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`); the Gemini client is tested with a mocked API, not live calls. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 75 of the hand-labelled gaps (missing-decision recall 100%). The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
 ### Tools, templates and AI used (disclosure)
