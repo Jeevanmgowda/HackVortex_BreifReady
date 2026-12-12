@@ -180,7 +180,7 @@ const STEPS = [
   ],
 ];
 const PLAN = [
-  "Review with the built-in rules, no AI needed",
+  "AI review, with built-in rules as a backup",
   "Clarity Score, draft brief and ranked questions",
   "Copy or download as Markdown",
   "Nothing you paste is stored on a server",
