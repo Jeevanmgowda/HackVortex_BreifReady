@@ -1,0 +1,638 @@
+[
+  {
+    "id": "req_001",
+    "source": "synthetic",
+    "text": "hi bro need website for my gym. something modern and attractive. can u do it fast? budget not much",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "need website for my gym"
+      },
+      "pages": {
+        "label": "missing",
+        "quote": null
+      },
+      "features": {
+        "label": "missing",
+        "quote": null
+      },
+      "content_owner": {
+        "label": "missing",
+        "quote": null
+      },
+      "design_refs": {
+        "label": "unclear",
+        "quote": "something modern and attractive"
+      },
+      "deadline": {
+        "label": "unclear",
+        "quote": "can u do it fast"
+      },
+      "budget": {
+        "label": "unclear",
+        "quote": "budget not much"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_002",
+    "source": "synthetic",
+    "text": "Hello, I am a physiotherapist starting my own clinic in Mysuru. I need a website with 4 pages: Home, Treatments, About Me and Book Appointment. Patients should be able to book a slot online. I will give you the photos and the treatment descriptions. My budget is Rs 25,000. I want it live by 15 February.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "I need a website"
+      },
+      "pages": {
+        "label": "confirmed",
+        "quote": "4 pages: Home, Treatments, About Me and Book Appointment"
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "Patients should be able to book a slot online"
+      },
+      "content_owner": {
+        "label": "confirmed",
+        "quote": "I will give you the photos and the treatment descriptions"
+      },
+      "design_refs": {
+        "label": "missing",
+        "quote": null
+      },
+      "deadline": {
+        "label": "confirmed",
+        "quote": "I want it live by 15 February"
+      },
+      "budget": {
+        "label": "confirmed",
+        "quote": "My budget is Rs 25,000"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_003",
+    "source": "synthetic",
+    "text": "Looking for a web developer to redesign our existing company website. Current site looks outdated. Need it to be clean and professional, mobile friendly. Around 8-10 pages. Must have a careers page where people can upload their CV. Timeline: 3 weeks. Budget: $800-1000.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "redesign our existing company website"
+      },
+      "pages": {
+        "label": "unclear",
+        "quote": "Around 8-10 pages"
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "Must have a careers page where people can upload their CV"
+      },
+      "content_owner": {
+        "label": "missing",
+        "quote": null
+      },
+      "design_refs": {
+        "label": "unclear",
+        "quote": "clean and professional"
+      },
+      "deadline": {
+        "label": "confirmed",
+        "quote": "Timeline: 3 weeks"
+      },
+      "budget": {
+        "label": "confirmed",
+        "quote": "Budget: $800-1000"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_004",
+    "source": "synthetic",
+    "text": "Sir we are planning one website for our college fest Tarang 2027. Need registration for events and payment through UPI. Event list and posters we will share. Website should be ready at the earliest, fest is in March. Please tell the charges.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "planning one website for our college fest"
+      },
+      "pages": {
+        "label": "missing",
+        "quote": null
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "Need registration for events and payment through UPI"
+      },
+      "content_owner": {
+        "label": "confirmed",
+        "quote": "Event list and posters we will share"
+      },
+      "design_refs": {
+        "label": "missing",
+        "quote": null
+      },
+      "deadline": {
+        "label": "unclear",
+        "quote": "ready at the earliest, fest is in March"
+      },
+      "budget": {
+        "label": "missing",
+        "quote": null
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_005",
+    "source": "synthetic",
+    "text": "Need an ecommerce site like Amazon for selling handmade jewellery. Simple design. ASAP.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "Need an ecommerce site"
+      },
+      "pages": {
+        "label": "missing",
+        "quote": null
+      },
+      "features": {
+        "label": "unclear",
+        "quote": "like Amazon"
+      },
+      "content_owner": {
+        "label": "missing",
+        "quote": null
+      },
+      "design_refs": {
+        "label": "unclear",
+        "quote": "Simple design"
+      },
+      "deadline": {
+        "label": "unclear",
+        "quote": "ASAP"
+      },
+      "budget": {
+        "label": "missing",
+        "quote": null
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_006",
+    "source": "synthetic",
+    "text": "Client: interior design studio. Wants a portfolio website, 6 pages (Home, Projects, Services, About, Testimonials, Contact). They will supply all photos and text by 10 Jan. They shared 3 Pinterest boards as style references. Domain is already bought on Hostinger, hosting too. Budget approved at 60k INR. Launch date 1 Feb, fixed because of a magazine feature. Two revision rounds included.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "Wants a portfolio website"
+      },
+      "pages": {
+        "label": "confirmed",
+        "quote": "6 pages (Home, Projects, Services, About, Testimonials, Contact)"
+      },
+      "features": {
+        "label": "missing",
+        "quote": null
+      },
+      "content_owner": {
+        "label": "confirmed",
+        "quote": "They will supply all photos and text by 10 Jan"
+      },
+      "design_refs": {
+        "label": "confirmed",
+        "quote": "They shared 3 Pinterest boards as style references"
+      },
+      "deadline": {
+        "label": "confirmed",
+        "quote": "Launch date 1 Feb, fixed"
+      },
+      "budget": {
+        "label": "confirmed",
+        "quote": "Budget approved at 60k INR"
+      },
+      "hosting": {
+        "label": "confirmed",
+        "quote": "Domain is already bought on Hostinger, hosting too"
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "confirmed",
+        "quote": "Two revision rounds included"
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_007",
+    "source": "synthetic",
+    "text": "hello, restaurant website needed. menu, photos, location map and online table booking. we dont have any photos, you arrange. budget 10-12k. within 2 weeks pls",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "restaurant website needed"
+      },
+      "pages": {
+        "label": "unclear",
+        "quote": "menu, photos, location map"
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "online table booking"
+      },
+      "content_owner": {
+        "label": "unclear",
+        "quote": "we dont have any photos, you arrange"
+      },
+      "design_refs": {
+        "label": "missing",
+        "quote": null
+      },
+      "deadline": {
+        "label": "confirmed",
+        "quote": "within 2 weeks"
+      },
+      "budget": {
+        "label": "confirmed",
+        "quote": "budget 10-12k"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_008",
+    "source": "synthetic",
+    "text": "Dear Sir/Madam, our NGO works on girls' education in rural Karnataka. We want a website to share our work and accept donations. We have a small budget. Kindly let us know how we can proceed.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "We want a website"
+      },
+      "pages": {
+        "label": "missing",
+        "quote": null
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "accept donations"
+      },
+      "content_owner": {
+        "label": "missing",
+        "quote": null
+      },
+      "design_refs": {
+        "label": "missing",
+        "quote": null
+      },
+      "deadline": {
+        "label": "missing",
+        "quote": null
+      },
+      "budget": {
+        "label": "unclear",
+        "quote": "We have a small budget"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_009",
+    "source": "synthetic",
+    "text": "We're launching a SaaS product next month and need a landing page. One page only: hero, features, pricing, signup form connected to Mailchimp. Copy is ready in a Google Doc. We like the style of Linear and Stripe. Budget $500. Done when the signup form sends emails to our Mailchimp list.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "need a landing page"
+      },
+      "pages": {
+        "label": "confirmed",
+        "quote": "One page only"
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "signup form connected to Mailchimp"
+      },
+      "content_owner": {
+        "label": "confirmed",
+        "quote": "Copy is ready in a Google Doc"
+      },
+      "design_refs": {
+        "label": "confirmed",
+        "quote": "We like the style of Linear and Stripe"
+      },
+      "deadline": {
+        "label": "unclear",
+        "quote": "next month"
+      },
+      "budget": {
+        "label": "confirmed",
+        "quote": "Budget $500"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "confirmed",
+        "quote": "Done when the signup form sends emails to our Mailchimp list"
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_010",
+    "source": "synthetic",
+    "text": "Can you make a website for my father's shop? Basic one.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "make a website for my father's shop"
+      },
+      "pages": {
+        "label": "missing",
+        "quote": null
+      },
+      "features": {
+        "label": "unclear",
+        "quote": "Basic one"
+      },
+      "content_owner": {
+        "label": "missing",
+        "quote": null
+      },
+      "design_refs": {
+        "label": "missing",
+        "quote": null
+      },
+      "deadline": {
+        "label": "missing",
+        "quote": null
+      },
+      "budget": {
+        "label": "missing",
+        "quote": null
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_011",
+    "source": "synthetic",
+    "text": "Our school website is very old. Want to update it with a premium look. Same pages as now. Content will be given by the office staff. Should finish before admissions start. Max 3 rounds of changes.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "Want to update it"
+      },
+      "pages": {
+        "label": "unclear",
+        "quote": "Same pages as now"
+      },
+      "features": {
+        "label": "missing",
+        "quote": null
+      },
+      "content_owner": {
+        "label": "confirmed",
+        "quote": "Content will be given by the office staff"
+      },
+      "design_refs": {
+        "label": "unclear",
+        "quote": "premium look"
+      },
+      "deadline": {
+        "label": "unclear",
+        "quote": "before admissions start"
+      },
+      "budget": {
+        "label": "missing",
+        "quote": null
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "confirmed",
+        "quote": "Max 3 rounds of changes"
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  },
+  {
+    "id": "req_012",
+    "source": "synthetic",
+    "text": "Bhai mujhe ek website chahiye for my coaching classes, with fees payment and student login. Budget 20000 fixed. Deadline 20 Jan. Content main dunga.",
+    "labels": {
+      "scope": {
+        "label": "confirmed",
+        "quote": "ek website chahiye for my coaching classes"
+      },
+      "pages": {
+        "label": "missing",
+        "quote": null
+      },
+      "features": {
+        "label": "confirmed",
+        "quote": "fees payment and student login"
+      },
+      "content_owner": {
+        "label": "confirmed",
+        "quote": "Content main dunga"
+      },
+      "design_refs": {
+        "label": "missing",
+        "quote": null
+      },
+      "deadline": {
+        "label": "confirmed",
+        "quote": "Deadline 20 Jan"
+      },
+      "budget": {
+        "label": "confirmed",
+        "quote": "Budget 20000 fixed"
+      },
+      "hosting": {
+        "label": "missing",
+        "quote": null
+      },
+      "done_criteria": {
+        "label": "missing",
+        "quote": null
+      },
+      "revisions": {
+        "label": "missing",
+        "quote": null
+      }
+    },
+    "labellers": [
+      "claude-draft",
+      "jeevan"
+    ],
+    "agreed": true,
+    "review": "Jeevan accepted the labels after Claude's review (12 Dec 2026); not independently hand-labelled."
+  }
+]

@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import corpus from "@/eval/corpus/synthetic.json";
+import samples from "@/data/samples.json";
+import { finalize, reviewRules } from "./review";
+
+const vague = samples.samples.find((s) => s.id === "sample_vague")!.text;
+
+describe("review pipeline (rules mode)", () => {
+  it("matches the Round 1 worked example: only the deliverable is confirmed, 10/100", () => {
+    const r = reviewRules(vague);
+    expect(r.clarityScore).toBe(10);
+    const by = Object.fromEntries(r.items.map((i) => [i.field, i]));
+    expect(by.scope.label).toBe("confirmed");
+    expect(by.deadline).toMatchObject({ label: "unclear", quote: "quickly" });
+    expect(by.design_refs).toMatchObject({ label: "unclear", quote: "modern" });
+    expect(r.items).toHaveLength(10);
+    expect(r.questions.length).toBeGreaterThanOrEqual(5);
+    expect(r.questions.length).toBeLessThanOrEqual(8);
+  });
+
+  it("downgrades an invented quote to unclear and flags it for review", () => {
+    const r = finalize(vague, [{ field: "budget", label: "confirmed", quote: "around 20k", reason: "x" }], "hybrid");
+    expect(r.items.find((i) => i.field === "budget")).toMatchObject({ label: "unclear", needsReview: true });
+  });
+
+  it("never invents a quote and never confirms a vague word, on every test request", () => {
+    for (const req of corpus) {
+      for (const i of reviewRules(req.text).items) {
+        if (i.quote) expect(req.text).toContain(i.quote);
+        if (i.label === "missing") expect(i.quote).toBeNull();
+      }
+    }
+  });
+
+  it("reports label accuracy on the 12-request synthetic test set", () => {
+    let right = 0, total = 0;
+    const misses: string[] = [];
+    for (const req of corpus) {
+      const got = Object.fromEntries(reviewRules(req.text).items.map((i) => [i.field, i.label]));
+      for (const [field, want] of Object.entries(req.labels as Record<string, { label: string }>)) {
+        total++;
+        if (got[field] === want.label) right++;
+        else misses.push(`${req.id}.${field}: want ${want.label}, got ${got[field]}`);
+      }
+    }
+    console.log(`Rules-mode label accuracy: ${right}/${total} = ${((100 * right) / total).toFixed(1)}%\n` + misses.join("\n"));
+    expect(right / total).toBeGreaterThan(0.7);
+  });
+});
