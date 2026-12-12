@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { reviewRules } from "@/lib/review";
-import { ReviewRequest } from "@/lib/schema";
+import { extractWithLLM } from "@/lib/llm/client";
+import { redactPII } from "@/lib/redact";
+import { finalize, reviewRules } from "@/lib/review";
+import { ReviewRequest, type Field } from "@/lib/schema";
+import { WEBSITE_CHECKLIST } from "@/lib/verify";
+
+const CHECKLIST_FIELDS: Field[] = WEBSITE_CHECKLIST.map((spec) => spec.field);
 
 export async function POST(request: Request) {
   try {
@@ -12,16 +17,52 @@ export async function POST(request: Request) {
         {
           error: "invalid_input",
           detail: parsed.error.flatten(),
-          message: tooLong ? "Requests are limited to 5,000 characters." : "Paste at least a sentence of the client's request.",
+          message: tooLong
+            ? "Requests are limited to 5,000 characters."
+            : "Paste at least a sentence of the client's request.",
         },
         { status: 400 },
       );
     }
-    // shortcut: hybrid falls back to rules until the LLM extractor is added; modeUsed tells the UI.
-    return NextResponse.json(reviewRules(parsed.data.text), { status: 200 });
+
+    // TODO(Hunain): wire lib/ratelimit.ts (Upstash sliding window 10/min per IP -> 429)
+
+    const { text, mode } = parsed.data;
+    const { redactedText } = redactPII(text);
+
+    if (mode === "hybrid" && process.env.ANTHROPIC_API_KEY) {
+      try {
+        // TODO(Thejas): pass buildPrompt from lib/llm/prompt.ts as 3rd argument
+        const llmItems = await extractWithLLM(redactedText, CHECKLIST_FIELDS);
+        const response = finalize(
+          redactedText,
+          llmItems.map((it) => ({
+            field: it.field,
+            label: it.label,
+            quote: it.quote,
+            reason: it.reason,
+          })),
+          "hybrid",
+        );
+        return NextResponse.json(response, { status: 200 });
+      } catch (llmErr) {
+        // Privacy rule: never log request text anywhere.
+        console.warn("LLM extraction failed; falling back to rules mode", {
+          message: llmErr instanceof Error ? llmErr.message : "unknown_llm_error",
+        });
+      }
+    }
+
+    // Fallback (or explicit mode === "rules"): deterministic rules extractor + verify gates + brief assembly
+    return NextResponse.json(reviewRules(text), { status: 200 });
   } catch (err) {
     // Privacy rule: never log request text anywhere.
-    console.error("POST /api/review failed", { message: err instanceof Error ? err.message : "unknown_error" });
-    return NextResponse.json({ error: "internal", message: "Something went wrong. Try again." }, { status: 500 });
+    console.error("POST /api/review failed", {
+      message: err instanceof Error ? err.message : "unknown_error",
+    });
+    return NextResponse.json(
+      { error: "internal", message: "Something went wrong. Try again." },
+      { status: 500 },
+    );
   }
 }
