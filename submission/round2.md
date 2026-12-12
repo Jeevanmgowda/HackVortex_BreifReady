@@ -16,8 +16,8 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Feature (from Round 1) | Status | Notes |
 |---|---|---|
 | Paste box, 5,000-char limit, sample requests | Done | 3 samples in **Try a sample**; too-short and too-long requests get a clear error |
-| Rules-only extractor (runs in the browser, no API key) | Done | `lib/rules.ts`; in Rules-only mode nothing leaves the browser |
-| Hybrid mode: LLM extraction + code checks | Partial | API route, code checks and the fallback banner work; the LLM extractor is not connected yet, so Hybrid currently runs rules and says so |
+| Rules-only extractor (runs in the browser, no API key) | Done | `lib/rules/extractor.ts`; in Rules-only mode nothing leaves the browser |
+| Hybrid mode: LLM extraction + code checks | Done | Google Gemini (`lib/llm/client.ts`, prompt in `lib/llm/prompt.ts`) proposes items from the redacted text, then the same code checks run on every item. Without `GEMINI_API_KEY`, or if Gemini fails, Hybrid falls back to rules and says so |
 | Three labels with exact quotes | Done | Every quote is checked to appear word-for-word in the request |
 | Quote check: any quote not found word-for-word in the request is downgraded to Unclear and flagged | Done | Unit-tested with an invented quote; matters most once the LLM is connected |
 | Vague-word check (29-word list) | Done | `data/lexicon.json`; 4 words added after the test-set review |
@@ -37,15 +37,17 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **Extraction:** rules engine in `lib/rules.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The LLM extractor will feed the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
 - **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
-- **Testing:** 12-request labelled test set in `eval/corpus/` plus 28 Vitest unit tests in 5 files (`npm test`). Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
+- **Testing:** 12-request labelled test set in `eval/corpus/` plus 40 Vitest tests in 9 files (`npm test`); the Gemini client is tested with a mocked API, not live calls. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
 ### Tools, templates and AI used (disclosure)
 - **AI coding assistant: Claude Code (Anthropic).** Jeevan used it to build the rules extractor and connect it to the shared pipeline, resolve merges, polish the UI, add the security fixes and tests, and write PR descriptions. It also drafted the research summary, the test-set labels and this document, and made edits to the Figma file through the Figma connector. The team reviewed everything it produced, and it all passes `npm test`.
+- **AI model inside the app: Google Gemini** (`@google/genai`, default model `gemini-3.8-flash`, set by `GEMINI_MODEL`). Used only in Hybrid mode; Rules-only mode uses no AI.
+- **GitHub Copilot coding agent:** opened draft pull requests to fix CI checks (PRs #9 and #17, both reviewed and merged by Jeevan; #12–#15 were closed without merging).
 - **Other AI tools used by teammates:** [each member: name the AI tools you used and what for, or write "none"].
 - **Starter code:** the standard `create-next-app` scaffold for Next.js 16. No code written before the event; the empty Dec 10 commit only created the repository.
-- **Templates added, then removed:** on Dec 12 we added an agent-workspace template (GSD / Ralph Loop prompts and validation scripts for AI agents) and generated output from Graphify (a code-map tool). Neither was ever part of the app, and both were removed from the repository before submission. The commit history still shows them.
-- **Open-source libraries:** Next.js, React, Tailwind CSS, Zod, Vitest, Lucide icons; Plus Jakarta Sans font (SIL Open Font License).
+- **Templates added, then removed:** on Dec 12 we added an agent-workspace template (GSD / Ralph Loop prompts and validation scripts for AI agents) and generated output from Graphify (a code-map tool). Neither was ever part of the app. Graphify output and most of the template were removed; three GSD planning notes (`.gsd/ROADMAP.md`, `SPEC.md`, `STATE.md`) came back with the frontend branch (PR #10) and are still in the repository. They are planning notes, not app code. The commit history shows all of it.
+- **Open-source libraries:** Next.js, React, Tailwind CSS, Zod, Vitest, Google Gen AI SDK (`@google/genai`), Lucide icon shapes (copied into the code as SVG paths, ISC License); Plus Jakarta Sans font (SIL Open Font License).
 - **Data:** the 12-request test set is synthetic, written by the team with AI help. The desk research reviews 17 public Freelancer.com posts, cited by link. An AI agent labelled them, and no person has checked those labels yet (`research/findings.md`).
 
 ## 5. What changed from the Round 1 proposal, and why
