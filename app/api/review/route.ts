@@ -5,9 +5,8 @@ import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { ReviewRequest, type Field } from "@/lib/schema";
 import { saveBriefReview } from "@/lib/supabase/server";
-import { WEBSITE_CHECKLIST } from "@/lib/verify";
+import { checklistFor, detectProjectType } from "@/lib/verify";
 
-const CHECKLIST_FIELDS: Field[] = WEBSITE_CHECKLIST.map((spec) => spec.field);
 const MAX_BODY_BYTES = 64 * 1024; // 64 KB
 
 function extractClientIp(request: Request): string {
@@ -76,13 +75,15 @@ export async function POST(request: Request) {
     }
 
     const { text, mode } = parsed.data;
+    const type = parsed.data.projectType ?? detectProjectType(text);
+    const checklistFields: Field[] = checklistFor(type).list.map((spec) => spec.field);
     const { redactedText } = redactPII(text);
 
     let responsePayload = null;
 
     if (mode === "hybrid" && (process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY)) {
       try {
-        const llmItems = await extractWithLLM(redactedText, CHECKLIST_FIELDS);
+        const llmItems = await extractWithLLM(redactedText, checklistFields);
         responsePayload = finalize(
           text,
           llmItems.map((it) => ({
@@ -90,8 +91,10 @@ export async function POST(request: Request) {
             label: it.label,
             quote: it.quote,
             reason: it.reason,
+            question: it.question,
           })),
           "hybrid",
+          type,
         );
       } catch (llmErr) {
         // Catch every LLM error (including 429 quota errors) and fall back to rules.
@@ -103,7 +106,7 @@ export async function POST(request: Request) {
     }
 
     if (!responsePayload) {
-      responsePayload = reviewRules(text);
+      responsePayload = reviewRules(text, type);
     }
 
     const saved = await saveBriefReview({

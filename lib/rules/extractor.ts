@@ -3,7 +3,8 @@
 import type { Field, Item, Label } from "../schema";
 import { CHECKLIST_SPEC_BY_FIELD } from "../verify/checklist";
 
-export type RawItem = { field: Field; label: Label; quote: string | null; reason: string };
+// question: the AI's own wording, when it wrote one; the rules extractor leaves it out.
+export type RawItem = { field: Field; label: Label; quote: string | null; reason: string; question?: string | null };
 
 type Rule = { field: Field; re: RegExp; label: Label; scope: "match" | "sentence"; reason: string; when?: (clause: string) => boolean };
 
@@ -21,7 +22,7 @@ const CONTENT_OBJ = "\\b(?:copy|content|text|photos?|images?|pictures?|menu|deta
 
 // Order matters: the first rule that hits a field wins.
 const RULES: Rule[] = [
-  { field: "scope", re: r("\\b(?:build|make|redesign|need|want)\\b[^.!?\\n]{0,40}?\\b(?:website|landing page|web ?app|site)\\b"), label: "confirmed", scope: "match", reason: "The client names what to build." },
+  { field: "scope", re: r("\\b(?:build|make|redesign|need|want)\\b[^.!?\\n]{0,60}?\\b(?:website|landing page|web ?app|site|app|platform|dashboard|portal|software)\\b"), label: "confirmed", scope: "match", reason: "The client names what to build." },
   { field: "scope", re: r("\\b(?:website|landing page)\\b"), label: "confirmed", scope: "match", reason: "The client names what to build." },
 
   { field: "pages", re: r("\\b(?:around |about )?\\d+\\s*(?:-|to)\\s*\\d+\\s+pages\\b"), label: "confirmed", scope: "match", reason: "The client gives a page count as a range, which is enough to quote." },

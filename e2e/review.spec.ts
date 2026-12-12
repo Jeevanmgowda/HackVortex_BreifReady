@@ -2,7 +2,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // The API allows 10 reviews a minute per client; give each test its own address so the suite never hits it.
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -53,7 +55,11 @@ test("questions can be reordered, edited and copied in a formal tone", async ({ 
   await page.getByTestId("question-save-button").click();
   await expect(list.nth(0)).toContainText("What pages do you need, by name?");
 
+  await expect(page.getByTestId("tone-intro")).toContainText("Thanks for reaching out");
   await page.getByTestId("tone-formal").click();
+  // The on-screen message changes with the tone, not only the copied text.
+  await expect(page.getByTestId("tone-intro")).toContainText("Thank you for your enquiry");
+  await expect(page.getByTestId("tone-close")).toHaveText("Kind regards");
   await page.getByTestId("questions-copy-button").click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("Thank you for your enquiry");
@@ -66,6 +72,36 @@ test("a refresh keeps the review", async ({ page }) => {
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+});
+
+test("the sample menu opens above the sticky score bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 }); // tablet: sticky bar and header menu both show, and overlap
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByTestId("mobile-sticky-clarity")).toBeVisible();
+  await page.getByTestId("sample-selector-button").click();
+  for (const option of await page.locator('[data-testid^="sample-option-"]').all()) {
+    const box = (await option.boundingBox())!;
+    const onTop = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid^="sample-option-"]')?.getAttribute("data-testid") ?? null,
+      [box.x + box.width / 2, box.y + box.height - 4], // near the bottom edge, where the bar would cover it
+    );
+    expect(onTop).toBe(await option.getAttribute("data-testid"));
+  }
+});
+
+test("a software request gets the software checklist, and the type can be switched", async ({ page }) => {
+  await page.getByTestId("paste-textarea").fill(
+    "Build an AI-powered traffic monitoring platform: integrate CCTV camera feeds, detect vehicles with computer vision, and an admin dashboard.",
+  );
+  await page.getByTestId("review-request-button").click();
+  await expect(page.getByTestId("type-software")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("questions-view")).toContainText("screens or modules");
+
+  await page.getByTestId("type-website").click();
+  await expect(page.getByTestId("type-website")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("questions-view")).toContainText("Home, About");
 });
 
 // WCAG A/AA rules from axe-core, the engine behind Lighthouse's accessibility score.

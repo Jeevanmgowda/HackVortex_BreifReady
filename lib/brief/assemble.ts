@@ -5,12 +5,10 @@ import type {
   ChecklistRow,
   Impact,
   Item,
+  ProjectType,
   Question,
 } from "../schema";
-import {
-  CHECKLIST_SPEC_BY_FIELD,
-  WEBSITE_CHECKLIST,
-} from "../verify/checklist";
+import { checklistFor } from "../verify/checklist";
 import { computeClarityScore, getClarityBand } from "./clarity";
 
 const IMPACT_WEIGHT: Record<Impact, number> = {
@@ -24,12 +22,13 @@ const IMPACT_WEIGHT: Record<Impact, number> = {
  * Only `confirmed` items with a non-null quote appear in `confirmed`.
  * `unclear` and `missing` items appear in `toBeConfirmed`.
  */
-export function assembleBrief(items: Item[], clarityScore: number): Brief {
+export function assembleBrief(items: Item[], clarityScore: number, type: ProjectType = "website"): Brief {
+  const { byField } = checklistFor(type);
   const confirmed: BriefConfirmedEntry[] = [];
   const toBeConfirmed: BriefTbcEntry[] = [];
 
   for (const item of items) {
-    const title = CHECKLIST_SPEC_BY_FIELD[item.field]?.title ?? item.field;
+    const title = byField[item.field]?.title ?? item.field;
     if (item.label === "confirmed" && item.quote) {
       confirmed.push({
         field: item.field,
@@ -58,7 +57,7 @@ export function assembleBrief(items: Item[], clarityScore: number): Brief {
 /**
  * Builds the 10-row deliverables checklist in canonical checklist order.
  */
-export function buildChecklistRows(items: Item[]): ChecklistRow[] {
+export function buildChecklistRows(items: Item[], type: ProjectType = "website"): ChecklistRow[] {
   const itemByField = new Map<string, Item>();
   for (const item of items) {
     if (!itemByField.has(item.field)) {
@@ -66,7 +65,7 @@ export function buildChecklistRows(items: Item[]): ChecklistRow[] {
     }
   }
 
-  return WEBSITE_CHECKLIST.map((spec) => {
+  return checklistFor(type).list.map((spec) => {
     const item = itemByField.get(spec.field);
     const status = item?.label ?? "missing";
     const value =
@@ -86,14 +85,15 @@ export function buildChecklistRows(items: Item[]): ChecklistRow[] {
  * Ranks client follow-up questions (up to 8, at most one per field).
  * score = impactWeight * fieldWeight * labelBoost (missing 1.0, unclear 0.8)
  */
-export function rankQuestions(items: Item[]): Question[] {
+export function rankQuestions(items: Item[], type: ProjectType = "website"): Question[] {
+  const { byField } = checklistFor(type);
   const seenFields = new Set<string>();
   const scored: Question[] = [];
 
   for (const item of items) {
     if (item.label === "confirmed" || seenFields.has(item.field)) continue;
 
-    const spec = CHECKLIST_SPEC_BY_FIELD[item.field];
+    const spec = byField[item.field];
     const questionText = item.question ?? spec?.defaultQuestion ?? null;
     if (!questionText) continue;
 
@@ -121,17 +121,17 @@ export function rankQuestions(items: Item[]): Question[] {
  * Pure derivation function for both server responses and Shrikrishna's
  * browser store (`derive(items)`).
  */
-export function derive(items: Item[]): {
+export function derive(items: Item[], type: ProjectType = "website"): {
   brief: Brief;
   checklist: ChecklistRow[];
   questions: Question[];
   clarityScore: number;
 } {
-  const clarityScore = computeClarityScore(items);
+  const clarityScore = computeClarityScore(items, type);
   return {
-    brief: assembleBrief(items, clarityScore),
-    checklist: buildChecklistRows(items),
-    questions: rankQuestions(items),
+    brief: assembleBrief(items, clarityScore, type),
+    checklist: buildChecklistRows(items, type),
+    questions: rankQuestions(items, type),
     clarityScore,
   };
 }

@@ -256,4 +256,5 @@ export const MOCK_REVIEW_RESPONSE: ReviewResponse = {
   ],
   clarityScore: 23,
   modeUsed: "rules",
+  projectType: "website",
 };

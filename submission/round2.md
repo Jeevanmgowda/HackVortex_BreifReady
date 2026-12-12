@@ -22,13 +22,14 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Quote check: any quote not found word-for-word in the request is downgraded to Unclear and flagged | Done | Unit-tested with an invented quote; matters most once the LLM is connected |
 | Vague-word check (29-word list) | Done | `data/lexicon.json`; 4 words added after the test-set review |
 | 10-field checklist merge (anything skipped becomes Missing) | Done | |
+| Website and software / web app checklists | Done | Detected from the request's wording, shown as "Checked as", and switchable. The software checklist asks about screens and modules, integrations, data, infrastructure and acceptance criteria instead of website pages and hosting (`data/checklist.software.json`) |
 | Draft brief built only from Confirmed items | Done | Everything else reads *To be confirmed*, with the client's vague words shown as a note |
 | Clarity Score 0-100 (sum of confirmed field weights) | Done | With the rules, the Very vague sample scores 10/100, as in the Round 1 worked example; Gemini is stricter and scores it 0 |
 | Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back. Move a question up or down, edit its wording, and copy in a Friendly or Formal tone (the tone changes the opening and closing lines only) |
 | Side-by-side view with evidence highlights | Done | Confirmed quotes in green, Unclear in amber; stacks on mobile |
 | Inline edit, Accept / Edit for flagged items | Done | Edit, Accept, change the label, add or delete an item; the score, brief, checklist and questions update at once |
 | Answer Merge (paste the client's reply) | Done | On the **Questions** tab: answered fields move to Confirmed with the reply's exact words, a changed answer is flagged Unclear, and the score updates. Uses `POST /api/merge`, with a browser-side rules merge if the API can't be reached |
-| Rate limiting | Done | 10 requests a minute per IP on both API routes, then a clear "try again in N seconds" message |
+| Rate limiting | Done | 10 requests a minute per IP on both API routes, shared across all server instances through Upstash Redis (only a hashed IP, kept for two minutes), then a clear "try again in N seconds" message. Falls back to a per-instance limit if Redis is unavailable |
 | Copy as text or Markdown, .md download | Done | Copy brief / questions / checklist, Download .md |
 | Local draft save (browser only) | Done | Stretch goal; saved in localStorage only. Keeps the text, answers, ticks and the last review, so a refresh loses nothing; older saved formats are migrated (`lib/draft.ts`) |
 | Guided first screen and score summary | Done | 3-step guide with a one-click example; Clarity score card with Confirmed / Unclear / Missing counts; highlight legend; Copy questions button |
@@ -38,7 +39,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **API:** `POST /api/review { text, mode }` → items, brief, checklist, questions, clarityScore, modeUsed. Contract in `lib/schema.ts` (Zod).
 - **Extraction:** rules engine in `lib/rules/extractor.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The Gemini extractor feeds the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
-- **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
+- **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` and `checklist.software.json` (10 fields each, with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
 - **Testing:** 12-request labelled test set in `eval/corpus/` plus 67 Vitest tests in 13 files with 96% line coverage of `lib/` (`npm run test:coverage`; CI fails below 90%) and 5 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`), including an axe accessibility scan (WCAG 2.1 A/AA) that finds no serious or critical problems. The Gemini client is unit-tested with a mocked API. CI also scans for committed secrets and checks no API key reaches the browser bundle, and ESLint blocks the shared logic and the page from importing the AI client. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 74 of the hand-labelled gaps (missing-decision recall 100%). The AI path, run against the live site (`npm run eval:hybrid`, results in `eval/hybrid-latest.md`), labels 114 of 120 as expected (95.0%), flags 73 of 74 gaps (98.6%), shows no invented quotes as Confirmed, and answers in 2.8 s median and 3.1 s at the 90th percentile (an earlier run had one 13.6 s outlier). Prompt changes and their results are logged in `eval/prompt-experiments.md`. The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
@@ -58,18 +59,18 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Rules-only mode built first, LLM added on top | The core workflow had to run end to end for judges even with no API credits or an outage. The verification gates are the same for both extractors. |
 | Hybrid / Rules only switch removed; one mode with automatic fallback | Users shouldn't have to choose an engine. The AI runs by default, and the rules take over on their own (with a note on screen) if it's unavailable. |
 | Google Gemini instead of the Anthropic (Claude) API in the Round 1 plan | Gemini has a free tier, so the live app costs the team nothing to run. The code checks are the same whichever model suggests the items. |
-| Simple in-memory rate limit instead of Upstash; no Supabase | 10 requests a minute per IP is enough to protect the Gemini quota during judging without another paid service. Client text is still never stored. |
+| No Supabase database | Nothing about a request is stored on the server, which keeps client details private; saved, shareable briefs are Round 3 work. The rate limit uses Upstash Redis as planned, storing only a hashed IP count for two minutes. |
 | Survey and interviews replaced by desk research on 17 public job posts | Real data in the time we had: 16 of 17 posts didn't say who supplies content or give design references, none stated revisions, median Clarity 36/100 (`research/findings.md`). |
 | Test set is 12 synthetic requests, not 30+ real dual-labelled ones | Enough to check the pipeline end to end; the real benchmark is Round 3 work (below). |
 | No shadcn/ui; plain Tailwind with tokens from the design | Fewer dependencies for a single page; colours and spacing come straight from the Figma tokens. |
 | Answer Merge built in Round 2 instead of Round 3 | It was our first Round 3 idea, but it closes the loop the product is for: paste the client's reply and the brief fills in with their exact words. A first version is live; Round 3 extends it (below). |
 
 ## 6. Three major improvements for Round 3
-1. **Answer Merge, many rounds.** A first version is live: paste the client's reply and answered fields fill in. Round 3 keeps the whole back-and-forth as a thread, shows which reply each answer came from, and drafts the next message, so the brief goes from first message to agreed scope in one place.
+1. **Answer Merge, many rounds.** Today you can paste one client reply and the answered fields fill in. In Round 3 the tool keeps every reply in one thread, shows which message each answer came from, and drafts the next set of questions, until every field is Confirmed.
 2. **A real, measured benchmark, with the extractor tuned against it.** Collect 50+ real requests (job posts plus requests shared with permission), label each twice, and publish label accuracy, missing-field recall and zero invented quotes. Then tune the prompts, rules and vague-word list against it, with special attention to casual and Indian-English requests.
-3. **Project types beyond websites.** Add checklists, weights and question sets for mobile apps, branding and content projects, with automatic project-type detection. The checklist format already supports this.
+3. **More project types, measured.** Websites and software / web apps are live, detected from keywords. Round 3 adds branding and content projects, replaces keyword detection with a measured classifier, and adds real software requests to the test set so the software checklist has its own accuracy numbers.
 
-## 7. My role and the part I built (write this in your own words)
-*These two lines print on your certificate, so they must be yours. Draft to rewrite:*
+## 7. My role and the part I built
+*These two lines print on your certificate.*
 - Role: Team lead, UI/UX design and research.
-- What I built: [the Figma design system and all screens, the website-brief checklist and Clarity weights, the vague-word list, the labelled test set, the desk research, and the scope decisions that got a working product shipped in time].
+- What I built: I led the team and designed BriefReady end to end: the Figma screens and design system, the 10-field website checklist and Clarity Score weights, and the vague-word list. Using Claude Code, I built the rules extractor and the shared review pipeline, added Answer Merge, rate limiting and the security fixes, and set up the tests and CI that keep the live app working.

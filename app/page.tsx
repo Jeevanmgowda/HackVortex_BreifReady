@@ -20,10 +20,11 @@ import type {
   Field,
   Item,
   Label,
+  ProjectType,
   Question,
   ReviewResponse,
 } from "@/lib/schema";
-import { CHECKLIST_SPEC_BY_FIELD, WEBSITE_CHECKLIST } from "@/lib/verify";
+import { checklistFor } from "@/lib/verify";
 
 type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
@@ -31,6 +32,8 @@ const MAX = 5000;
 const TABS: Tab[] = ["items", "brief", "checklist", "questions"];
 type Tone = "friendly" | "formal";
 // Tone changes the wording around the questions only, never the questions themselves.
+const PROJECT_TYPES: Record<ProjectType, string> = { website: "Website", software: "Software / web app" };
+
 const TONES: Record<Tone, { label: string; intro: string; close: string }> = {
   friendly: {
     label: "Friendly",
@@ -340,7 +343,7 @@ export default function Home() {
     modeUsedOverride?: Mode,
     announceMsg = "Review updated",
   ) {
-    const derived = derive(nextItems);
+    const derived = derive(nextItems, result?.projectType);
     setResult((prev) =>
       prev
         ? {
@@ -378,7 +381,7 @@ export default function Home() {
     const combinedSource = `${reviewed}\n${mergedAnswers}`;
     const trimmedQuote =
       editLabel === "missing" ? null : editQuote.trim() || null;
-    const spec = CHECKLIST_SPEC_BY_FIELD[editField];
+    const spec = checklistFor(result.projectType).byField[editField];
     const cleanReason = (editReason.trim() || "Updated during review.").slice(
       0,
       160,
@@ -443,7 +446,7 @@ export default function Home() {
     setCheckedFields((prev) => ({ ...prev, [field]: !currentDone }));
   }
 
-  async function review(input = text) {
+  async function review(input = text, projectType?: ProjectType) {
     const reqText = input;
     setError(null);
     if (reqText.trim().length < 10)
@@ -461,7 +464,7 @@ export default function Home() {
     let r: ReviewResponse;
     let fb = false;
     try {
-      const outcome = await submitHybridReview(reqText);
+      const outcome = await submitHybridReview(reqText, projectType);
       if (reqId !== requestIdRef.current) return;
       if (!outcome.ok) {
         if (outcome.kind === "bad_request" && textRef.current !== reqText) {
@@ -526,6 +529,7 @@ export default function Home() {
         text: reviewed || text,
         answers: answersText,
         prevItems: prevResult.items,
+        projectType: prevResult.projectType,
       });
 
       const summary = computeMergeSummary(prevResult, nextResult);
@@ -705,7 +709,7 @@ export default function Home() {
         {announcement}
       </div>
 
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur sm:px-8">
+      <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur sm:px-8">
         <div className="flex items-center gap-4">
           <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
@@ -1064,6 +1068,25 @@ export default function Home() {
                   style={{ width: `${Math.max(result.clarityScore, 2)}%` }}
                 />
               </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+                <span id="type-label">Checked as</span>
+                <div role="group" aria-labelledby="type-label" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
+                  {(Object.keys(PROJECT_TYPES) as ProjectType[]).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      data-testid={`type-${p}`}
+                      aria-pressed={result.projectType === p}
+                      disabled={loading}
+                      onClick={() => result.projectType !== p && void review(reviewed || text, p)}
+                      className={`min-h-9 cursor-pointer rounded-full px-3 text-sm font-semibold disabled:cursor-wait ${result.projectType === p ? "bg-primary text-white" : "text-muted hover:text-ink"}`}
+                    >
+                      {PROJECT_TYPES[p]}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-xs">Switching checks the request again with that checklist.</span>
+              </div>
               <ul
                 className="mt-3 grid grid-cols-3 gap-2 max-sm:hidden"
                 aria-label="Items by status"
@@ -1142,7 +1165,7 @@ export default function Home() {
               <div
                 role="tablist"
                 aria-label="Result views"
-                className="mt-4 max-sm:mt-0 flex gap-1 overflow-x-auto overflow-y-hidden rounded-full bg-canvas p-1 ring-1 ring-line"
+                className="mt-4 max-sm:mt-0 grid grid-cols-2 gap-1 rounded-2xl bg-canvas p-1 ring-1 ring-line sm:flex sm:overflow-x-auto sm:overflow-y-hidden sm:rounded-full"
                 onKeyDown={(e) => {
                   const d =
                     e.key === "ArrowRight"
@@ -1168,7 +1191,7 @@ export default function Home() {
                     aria-controls="tab-panel"
                     tabIndex={tab === tItem ? 0 : -1}
                     onClick={() => setTab(tItem)}
-                    className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm transition-colors ${tab === tItem
+                    className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-2 text-sm sm:rounded-full sm:px-4 transition-colors ${tab === tItem
                         ? "bg-surface font-semibold text-primary shadow-soft"
                         : "font-medium text-muted hover:text-ink"
                       }`}
@@ -1220,7 +1243,7 @@ export default function Home() {
                               }
                               className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink"
                             >
-                              {WEBSITE_CHECKLIST.map((spec) => (
+                              {checklistFor(result.projectType).list.map((spec) => (
                                 <option key={spec.field} value={spec.field}>
                                   {spec.title}
                                 </option>
@@ -1298,7 +1321,7 @@ export default function Home() {
                       );
                       const fieldTitle =
                         row?.title ??
-                        CHECKLIST_SPEC_BY_FIELD[i.field]?.title ??
+                        checklistFor(result.projectType).byField[i.field]?.title ??
                         i.field;
 
                       if (editingItemId === i.id) {
@@ -1609,6 +1632,9 @@ export default function Home() {
                         </div>
                       )}
                     </div>
+                    {result.questions.length > 0 && (
+                      <p data-testid="tone-intro" className="text-sm text-ink">{TONES[msgTone].intro}</p>
+                    )}
                     <ol className="space-y-2">
                       {orderedQs.map((q, n) => (
                         <li
@@ -1698,6 +1724,9 @@ export default function Home() {
                         </li>
                       ))}
                     </ol>
+                    {result.questions.length > 0 && (
+                      <p data-testid="tone-close" className="text-sm text-ink">{TONES[msgTone].close}</p>
+                    )}
                     {result.questions.length === 0 && (
                       <p className="text-sm">
                         Nothing left to ask: every item is confirmed.
