@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { extractWithLLM } from "@/lib/llm/client";
 import { mergeReview } from "@/lib/mergeClient";
-import { checkRateLimit, rateLimitedResponse } from "@/lib/rateLimit";
+import { rateLimitedResponse } from "@/lib/rateLimit";
+import { limitRequest } from "@/lib/sharedRateLimit";
 import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { Item, ReviewRequest, type Field } from "@/lib/schema";
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     const parsed = MergeRequest.safeParse(body);
     if (!parsed.success) return bad("Paste the client's answers (up to 5,000 characters) and try again.");
 
-    const retryAfter = checkRateLimit(request);
+    const retryAfter = await limitRequest(request);
     if (retryAfter !== null) return rateLimitedResponse(retryAfter);
 
     const { text, answers, mode, prevItems } = parsed.data;
