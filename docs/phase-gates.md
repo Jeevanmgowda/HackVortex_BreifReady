@@ -56,7 +56,7 @@ Signed: Jeevan ________ Megharaj ________ Date ________
 | No secrets in tracked files or git history | CI secret scan, plus a manual scan of all history: 0 hits | Met |
 | No API key in the browser bundle | CI check on `.next/static`: 0 hits | Met |
 | AI client kept out of shared logic and the page | ESLint boundary rules; a probe import fails lint | Met |
-| Rate limiting | 10 requests a minute per IP on both API routes (`tests/unit/rate-limit.test.ts`) | Met |
+| Rate limiting | 10 requests a minute per IP on both API routes, shared through Upstash Redis with a per-instance fallback (`tests/unit/rate-limit.test.ts`, `tests/unit/shared-rate-limit.test.ts`) | Met |
 | `main` protected | Pull request required; checks `check` and `e2e` required; no force push or deletion | Met |
 
 Signed: Jeevan ________ Megharaj ________ Date ________

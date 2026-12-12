@@ -108,7 +108,7 @@ const hits = new Map<string, number[]>();
 /**
  * Server side: sliding window of 10 requests a minute per IP.
  * Returns null when allowed, otherwise the seconds to wait (for `Retry-After`).
- * shortcut: memory is per server instance, so on Vercel each instance counts separately; move to Upstash if abuse shows up.
+ * Fallback for lib/sharedRateLimit.ts: memory is per server instance, so on Vercel each instance counts separately.
  */
 export function checkRateLimit(request: Request, now = Date.now()): number | null {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";

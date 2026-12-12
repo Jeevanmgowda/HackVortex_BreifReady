@@ -24,6 +24,7 @@ const config = [
     rules: {
       "no-restricted-imports": ["error", { patterns: [
         { group: ["@/lib/llm", "@/lib/llm/*", "@google/genai"], message: "The browser must not import the AI client; call /api/review." },
+        { group: ["@/lib/sharedRateLimit"], message: "Server only: it reads the Redis token." },
       ] }],
     },
   },
