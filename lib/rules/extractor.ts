@@ -24,7 +24,7 @@ const RULES: Rule[] = [
   { field: "scope", re: r("\\b(?:build|make|redesign|need|want)\\b[^.!?\\n]{0,40}?\\b(?:website|landing page|web ?app|site)\\b"), label: "confirmed", scope: "match", reason: "The client names what to build." },
   { field: "scope", re: r("\\b(?:website|landing page)\\b"), label: "confirmed", scope: "match", reason: "The client names what to build." },
 
-  { field: "pages", re: r("\\b(?:around |about )?\\d+\\s*(?:-|to)\\s*\\d+\\s+pages\\b"), label: "unclear", scope: "match", reason: "A range of pages with no page names." },
+  { field: "pages", re: r("\\b(?:around |about )?\\d+\\s*(?:-|to)\\s*\\d+\\s+pages\\b"), label: "confirmed", scope: "match", reason: "The client gives a page count as a range, which is enough to quote." },
   { field: "pages", re: r("\\bsame pages as\\b[^.!?\\n]*"), label: "unclear", scope: "match", reason: "Points to the old site instead of listing the pages." },
   { field: "pages", re: r("\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?\\b"), label: "confirmed", scope: "sentence", reason: "The client gives the number of pages." },
   { field: "pages", re: r("\\bhome\\b[^.!?\\n]*\\bpages\\b"), label: "confirmed", scope: "sentence", reason: "The client lists the pages." },

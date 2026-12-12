@@ -92,8 +92,8 @@ describe("extractRules output contract", () => {
     const pages = r.items.find((i) => i.field === "pages");
     expect(scope?.label).toBe("confirmed");
     expect(pages?.quote).toBe("4-5 pages");
-    // A range is labelled Unclear on purpose (no page names); see the range rule in extractor.ts.
-    expect(pages?.label).toBe("unclear");
+    // Team decision (Dec 12): a page-count range is enough to quote, so it counts as Confirmed.
+    expect(pages?.label).toBe("confirmed");
     for (const it of r.items) if (it.quote) expect(text.includes(it.quote)).toBe(true);
   });
 });
