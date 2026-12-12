@@ -980,9 +980,6 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-xs text-muted">
-                  AI mode: coming later.
-                </p>
               </aside>
             </div>
           ) : (

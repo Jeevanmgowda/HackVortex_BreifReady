@@ -83,7 +83,7 @@ export function buildChecklistRows(items: Item[]): ChecklistRow[] {
 }
 
 /**
- * Ranks client follow-up questions (5-8 max, at most one per field).
+ * Ranks client follow-up questions (up to 8, at most one per field).
  * score = impactWeight * fieldWeight * labelBoost (missing 1.0, unclear 0.8)
  */
 export function rankQuestions(items: Item[]): Question[] {
