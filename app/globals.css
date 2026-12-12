@@ -16,10 +16,17 @@
   --color-bad: #b91c1c;
   --color-bad-bg: #fee2e2;
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  /* Soft UI: teal-tinted layered shadows */
+  --shadow-soft: 0 1px 2px rgb(19 78 74 / 0.05), 0 12px 32px -12px rgb(19 78 74 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(19 78 74 / 0.06), 0 24px 48px -20px rgb(19 78 74 / 0.28);
 }
 
 body {
-  background: var(--color-canvas);
+  /* Gentle mint and sky glows behind the cards */
+  background:
+    radial-gradient(1100px 520px at 0% -10%, #ccfbf1 0%, transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, #e0f2fe 0%, transparent 55%),
+    var(--color-canvas);
   color: var(--color-ink);
 }
 

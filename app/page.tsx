@@ -42,6 +42,12 @@ const STEPS = [
   ["Review the request", "Ten brief items are checked and marked Confirmed, Unclear or Missing."],
   ["Send back the questions", "Up to 8, most costly gaps first, ready to copy as one message."],
 ];
+const PLAN = [
+  "Review with the built-in rules, no AI needed",
+  "Clarity Score, draft brief and ranked questions",
+  "Copy or download as Markdown",
+  "Nothing you paste is stored on a server",
+];
 const tone = (n: number) => (n < 40 ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" } : n < 75 ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" } : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" });
 
 function Badge({ label }: { label: Label }) {
@@ -202,14 +208,14 @@ export default function Home() {
   const counts = result ? Object.fromEntries(ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length])) as Record<Label, number> : null;
   const t = result ? tone(result.clarityScore) : null;
   const items = result ? [...result.items].sort((a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label)) : [];
-  const btn = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
-  const primary = `${btn} bg-primary text-white hover:bg-[#115e59]`;
+  const btn = "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
+  const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
   const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
 
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold">Skip to content</a>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur sm:px-8">
         <div className="flex items-center gap-4">
         <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
@@ -222,9 +228,9 @@ export default function Home() {
         <p className="hidden border-l border-line pl-4 text-sm text-muted md:block">Check a client request before you quote</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Mode" className="flex rounded-lg border border-line p-0.5">
+          <div role="group" aria-label="Mode" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
             {(["hybrid", "rules"] as Mode[]).map((m) => (
-              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-11 rounded-md px-3 text-sm font-semibold cursor-pointer ${mode === m ? "bg-primary text-white" : "text-muted hover:text-ink"}`}>
+              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`min-h-11 rounded-full px-4 text-sm font-semibold cursor-pointer transition-colors ${mode === m ? "bg-primary text-white shadow-soft" : "text-muted hover:text-ink"}`}>
                 {m === "hybrid" ? "Hybrid" : "Rules only"}
               </button>
             ))}
@@ -233,11 +239,11 @@ export default function Home() {
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink">
               Try a sample <Icon name="chevron" className="size-4" />
             </summary>
-            <ul className="absolute right-0 z-10 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+            <ul className="absolute right-0 z-10 mt-2 w-56 rounded-2xl border border-line/70 bg-surface p-1.5 shadow-lift">
               {samples.samples.map((s) => (
                 <li key={s.id}>
                   <button
-                    className="min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-canvas cursor-pointer"
+                    className="min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-canvas cursor-pointer"
                     onClick={() => {
                       setText(s.text);
                       setEditing(true);
@@ -254,20 +260,20 @@ export default function Home() {
         </div>
       </header>
 
-      <p className="bg-banner px-4 py-2 text-sm text-ink sm:px-8">
+      <p className="mx-4 mt-4 rounded-2xl bg-banner/80 px-4 py-2.5 text-sm text-ink ring-1 ring-line/60 sm:mx-8">
         {mode === "hybrid"
           ? "Draft for review: check every item before sending. In Hybrid mode the text is sent to an AI provider."
           : "Draft for review: check every item before sending. Rules-only mode runs entirely in your browser."}
       </p>
       {fellBack && result && (
-        <p role="status" className="flex items-center gap-2 border-b border-line bg-warn-bg px-4 py-2 text-sm text-warn sm:px-8">
+        <p role="status" className="mx-4 mt-2 flex items-center gap-2 rounded-2xl bg-warn-bg px-4 py-2.5 text-sm text-warn sm:mx-8">
           <Icon name="info" className="size-4" /> AI is unavailable, so BriefReady is running in rules-only mode.
         </p>
       )}
 
-      <main id="main" className="grid flex-1 gap-4 p-4 sm:p-8 lg:grid-cols-2">
+      <main id="main" className="grid flex-1 gap-5 p-4 sm:gap-6 sm:p-8 lg:grid-cols-2">
         {/* Request */}
-        <section aria-labelledby="req-h" className="flex flex-col rounded-xl border border-line bg-surface p-5 shadow-sm">
+        <section aria-labelledby="req-h" className="flex flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6">
           <h2 id="req-h" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Original request</h2>
           {editing || !result ? (
             <>
@@ -277,7 +283,7 @@ export default function Home() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Paste the client's message here, exactly as they sent it."
-                className="min-h-64 flex-1 resize-none rounded-lg border border-line p-3 text-base leading-relaxed focus:border-primary focus:outline-none"
+                className="min-h-64 flex-1 resize-none rounded-2xl border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none"
                 aria-describedby="req-tip req-count"
               />
               <p id="req-tip" className="mt-2 text-xs text-muted">Tip: remove names, phone numbers and emails before pasting.</p>
@@ -306,7 +312,7 @@ export default function Home() {
               </button>
             </div>
           )}
-          {error && <p role="alert" className="mt-3 rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad">{error}</p>}
+          {error && <p role="alert" className="mt-3 rounded-2xl bg-bad-bg px-4 py-2.5 text-sm text-bad">{error}</p>}
           <div className="mt-4 flex items-center justify-between">
             <span id="req-count" className={`text-xs ${text.length > MAX ? "font-semibold text-bad" : "text-muted"}`}>{text.length} / {MAX}</span>
             <button onClick={() => review()} disabled={loading} className={`${primary} gap-2`}>
@@ -317,7 +323,7 @@ export default function Home() {
         </section>
 
         {/* Result */}
-        <section aria-labelledby="res-h" aria-busy={loading} className="flex flex-col rounded-xl border border-line bg-surface p-5 shadow-sm">
+        <section aria-labelledby="res-h" aria-busy={loading} className="flex flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6">
           {!result ? (
             <div className="flex flex-1 flex-col justify-center gap-6 py-4">
               <div>
@@ -336,6 +342,18 @@ export default function Home() {
                 ))}
               </ol>
               <button onClick={tryVague} disabled={loading} className={`${secondary} self-start`}>See an example: the &quot;Very vague&quot; sample</button>
+              <aside aria-labelledby="plan-h" className="rounded-3xl bg-canvas/70 p-5 ring-1 ring-line/70">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 id="plan-h" className="font-bold">Free plan</h3>
+                  <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white">Free · no sign-up</span>
+                </div>
+                <ul className="mt-3 space-y-1.5 text-sm">
+                  {PLAN.map((f) => (
+                    <li key={f} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 size-4 shrink-0 text-primary" />{f}</li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-xs text-muted">AI mode: coming later.</p>
+              </aside>
             </div>
           ) : (
             <>
@@ -355,7 +373,7 @@ export default function Home() {
               </div>
               <ul className="mt-3 grid grid-cols-3 gap-2" aria-label="Items by status">
                 {(["confirmed", "unclear", "missing"] as Label[]).map((l) => (
-                  <li key={l} className="rounded-lg border border-line px-3 py-2">
+                  <li key={l} className="rounded-2xl bg-canvas/60 px-3 py-2.5 ring-1 ring-line/70">
                     <span className={`flex items-center gap-1 text-xs font-semibold ${LABEL[l].text}`}><Icon name={LABEL[l].icon} />{LABEL[l].word}</span>
                     <span className="text-xl font-bold tabular-nums">{counts![l]}</span>
                   </li>
@@ -366,7 +384,7 @@ export default function Home() {
               <div
                 role="tablist"
                 aria-label="Result views"
-                className="mt-4 flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line"
+                className="mt-4 flex gap-1 overflow-x-auto overflow-y-hidden rounded-full bg-canvas p-1 ring-1 ring-line"
                 onKeyDown={(e) => {
                   // WAI-ARIA tabs: arrow keys move between tabs
                   const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -377,7 +395,7 @@ export default function Home() {
                 }}
               >
                 {TABS.map((t) => (
-                  <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)} className={`-mb-px min-h-11 shrink-0 border-b-2 text-sm cursor-pointer ${tab === t ? "border-primary font-semibold text-primary" : "border-transparent font-medium text-muted hover:text-ink"}`}>
+                  <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)} className={`min-h-11 shrink-0 rounded-full px-4 text-sm cursor-pointer transition-colors ${tab === t ? "bg-surface font-semibold text-primary shadow-soft" : "font-medium text-muted hover:text-ink"}`}>
                     {t === "questions" ? `Questions (${result.questions.length})` : t[0].toUpperCase() + t.slice(1)}
                   </button>
                 ))}
@@ -388,7 +406,7 @@ export default function Home() {
                   items.map((i) => {
                     const row = result.checklist.find((c) => c.field === i.field);
                     return (
-                      <article key={i.id} className="flex items-start gap-3 rounded-lg border border-line p-3">
+                      <article key={i.id} className="flex items-start gap-3 rounded-2xl border border-line/70 bg-surface p-3.5 transition-shadow hover:shadow-soft">
                         <span className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`} aria-hidden="true" />
                         <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:gap-3">
                         <Badge label={i.label} />
@@ -409,7 +427,7 @@ export default function Home() {
                 {tab === "brief" && (
                   <>
                     <h3 className="text-sm font-bold">{result.brief.title}</h3>
-                    <p className="rounded-lg bg-banner px-3 py-2 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
+                    <p className="rounded-2xl bg-banner px-4 py-2.5 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
                     <dl>
                       {result.checklist.map((c) => (
                         <div key={c.field} className="flex gap-4 border-b border-line py-2.5">
@@ -431,7 +449,7 @@ export default function Home() {
                       <div key={String(done)} className="space-y-2">
                         <h3 className="pt-1 text-xs font-semibold uppercase text-muted">{done ? "Confirmed" : `To be confirmed (${rows.length})`}</h3>
                         {rows.map((c) => (
-                          <div key={c.field} className="flex items-center gap-3 rounded-lg border border-line p-3">
+                          <div key={c.field} className="flex items-center gap-3 rounded-2xl border border-line/70 p-3.5">
                             <span className={`flex size-5 shrink-0 items-center justify-center rounded border-2 ${done ? "border-primary bg-primary text-white" : "border-muted"}`} aria-label={done ? "Done" : "Open"} role="img">
                               {done && <Icon name="check" />}
                             </span>
@@ -456,7 +474,7 @@ export default function Home() {
                     </div>
                     <ol className="space-y-2">
                       {result.questions.map((q, n) => (
-                        <li key={q.field} className="flex gap-3 rounded-lg border border-line p-3">
+                        <li key={q.field} className="flex gap-3 rounded-2xl border border-line/70 p-3.5">
                           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{n + 1}</span>
                           <div>
                             <p className="text-sm font-medium">{q.question}</p>
@@ -474,7 +492,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="flex sm:sticky sm:bottom-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 sm:px-8">
+      <footer className="flex sm:sticky sm:bottom-0 flex-wrap items-center gap-2 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur sm:px-8">
         <button disabled={!result} onClick={() => result && copy(briefMd(result), "Brief copied")} className={primary}>Copy brief</button>
         <button disabled={!result} onClick={() => result && copy(questionsText(result), "Questions copied")} className={secondary}>Copy questions</button>
         <button disabled={!result} onClick={() => result && copy(checklistMd(result), "Checklist copied")} className={secondary}>Copy checklist</button>
@@ -483,7 +501,7 @@ export default function Home() {
       </footer>
 
       <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2">
-        {toast && <p className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lg">{toast}</p>}
+        {toast && <p className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white shadow-lift">{toast}</p>}
       </div>
     </div>
   );
