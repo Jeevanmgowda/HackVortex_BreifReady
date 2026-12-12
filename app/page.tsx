@@ -85,33 +85,57 @@ export default function Home() {
   const [fellBack, setFellBack] = useState(false);
   const [tab, setTab] = useState<Tab>("items");
   const [toast, setToast] = useState("");
+  const [draftSaved, setDraftSaved] = useState(false);
   const samplesRef = useRef<HTMLDetailsElement>(null);
+  const requestIdRef = useRef(0);
+  const textRef = useRef(text);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
 
   // Draft lives only in this browser.
   useEffect(() => {
-    const saved = localStorage.getItem(DRAFT_KEY);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage after hydration
-    if (saved) setText(saved);
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage after hydration
+      if (saved) setText(saved);
+    } catch {
+      // Storage unavailable; continue with in-memory editing.
+    }
   }, []);
   useEffect(() => {
-    if (text) localStorage.setItem(DRAFT_KEY, text);
-    else localStorage.removeItem(DRAFT_KEY);
+    try {
+      if (text) {
+        localStorage.setItem(DRAFT_KEY, text);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reflect storage write success in footer status
+        setDraftSaved(true);
+      } else {
+        localStorage.removeItem(DRAFT_KEY);
+        setDraftSaved(false);
+      }
+    } catch {
+      setDraftSaved(false);
+    }
   }, [text]);
 
   async function review() {
     setError(null);
     if (text.trim().length < 10) return setError("Paste at least a sentence so there is something to review.");
     if (text.length > MAX) return setError("This request is over 5,000 characters. Shorten it and try again.");
+    const reqId = ++requestIdRef.current;
+    const reqText = text;
     setLoading(true);
     let r: ReviewResponse;
     let fb = false;
     if (mode === "rules") {
-      r = reviewRules(text);
+      r = reviewRules(reqText);
     } else {
       try {
-        const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, mode }) });
+        const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: reqText, mode }) });
         if (res.status === 400) {
+          if (reqId !== requestIdRef.current) return;
           setLoading(false);
+          if (textRef.current !== reqText) return;
           const body = await res.json();
           return setError(typeof body.message === "string" ? body.message : "Enter a request between 10 and 5,000 characters.");
         }
@@ -119,12 +143,17 @@ export default function Home() {
         r = await res.json();
         fb = r.modeUsed === "rules";
       } catch {
-        r = reviewRules(text); // server or AI down: same checks, run locally
+        r = reviewRules(reqText); // server or AI down: same checks, run locally
         fb = true;
       }
     }
+    if (reqId !== requestIdRef.current) return;
+    if (textRef.current !== reqText) {
+      setLoading(false);
+      return;
+    }
     setResult(r);
-    setReviewed(text);
+    setReviewed(reqText);
     setEditing(false);
     setFellBack(fb);
     setTab("items");
@@ -382,7 +411,7 @@ export default function Home() {
         <button disabled={!result} onClick={() => result && copy(questionsText(result), "Questions copied")} className={secondary}>Copy questions</button>
         <button disabled={!result} onClick={() => result && copy(checklistMd(result), "Checklist copied")} className={secondary}>Copy checklist</button>
         <button disabled={!result} onClick={download} className={secondary}>Download .md</button>
-        <span className="ml-auto text-xs text-muted">{text ? "Draft saved in this browser" : ""}</span>
+        <span className="ml-auto text-xs text-muted">{draftSaved ? "Draft saved in this browser" : ""}</span>
       </footer>
 
       <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2">
