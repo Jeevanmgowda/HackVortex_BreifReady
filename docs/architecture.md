@@ -120,7 +120,7 @@ The codebase separates the browser interface, API route handlers, pure verificat
 | Malformed JSON | HTTP `400` (`invalid_input`, no internal detail exposed) | `app/api/review/route.ts:19-34` |
 | Request text length | `10` to `5,000` characters (trimmed) -> HTTP `400` (`invalid_input`) | `lib/schema.ts:88`, `app/api/review/route.ts:23-34`, `app/page.tsx:10,148-149` |
 | Rate limiting | **Not implemented** (`TODO(Hunain)` comment for Upstash `10/min` -> `429`; no `lib/ratelimit.ts`) | `app/api/review/route.ts:37` |
-| LLM provider & model | Google Gemini via `@google/genai`, default `gemini-3.8-flash` (`GEMINI_MODEL` override) | `package.json:15`, `lib/llm/client.ts:1,13` |
+| LLM provider & model | Google Gemini via `@google/genai`, default `gemini-3.8-flash` (`GEMINI_MODEL` override); one retry on `gemini-3.6-flash` (`GEMINI_BACKUP_MODEL` override) | `package.json:15`, `lib/llm/client.ts:1,13` |
 | LLM timeout & retry | `15,000 ms` (`15s`) timeout via `AbortController`; `MAX_ATTEMPTS = 2` (1 retry) | `lib/llm/client.ts:11-12,63-92` |
 | PII redaction | Server masks emails (`[REDACTED_EMAIL]`) and phones (`[REDACTED_PHONE]`) before LLM call; quotes verified against original text | `app/api/review/route.ts:40-48`, `lib/redact.ts:25-39` |
 | Checklist fields | `10` fixed fields (`scope`, `pages`, `features`, `content_owner`, `design_refs`, `deadline`, `budget`, `hosting`, `done_criteria`, `revisions`), weights sum to `100`; omitted fields become `missing` | `data/checklist.website.json:5-86`, `lib/verify/checklist.ts:16-52` |
