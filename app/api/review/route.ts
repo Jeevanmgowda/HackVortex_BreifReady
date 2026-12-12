@@ -53,6 +53,7 @@ export async function POST(request: Request) {
             label: it.label,
             quote: it.quote,
             reason: it.reason,
+            question: it.question,
           })),
           "hybrid",
         );

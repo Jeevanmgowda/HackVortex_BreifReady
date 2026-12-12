@@ -3,7 +3,8 @@
 import type { Field, Item, Label } from "../schema";
 import { CHECKLIST_SPEC_BY_FIELD } from "../verify/checklist";
 
-export type RawItem = { field: Field; label: Label; quote: string | null; reason: string };
+// question: the AI's own wording, when it wrote one; the rules extractor leaves it out.
+export type RawItem = { field: Field; label: Label; quote: string | null; reason: string; question?: string | null };
 
 type Rule = { field: Field; re: RegExp; label: Label; scope: "match" | "sentence"; reason: string; when?: (clause: string) => boolean };
 
