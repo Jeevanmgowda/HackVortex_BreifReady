@@ -9,7 +9,7 @@ export type BuildPromptFn = (
 
 const LLM_TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 2; // 1 initial try + 1 automatic retry
-const DEFAULT_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5-20250929";
+const DEFAULT_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 
 const ItemArraySchema = z.array(ItemSchema);
 
@@ -86,7 +86,9 @@ export async function extractWithLLM(
       const response = await client.messages.create(
         {
           model: DEFAULT_MODEL,
-          max_tokens: 1500,
+          // Sonnet 5.5 always thinks; low effort suits a short extraction and leaves room for the JSON.
+          max_tokens: 16000,
+          output_config: { effort: "low" },
           system,
           messages: [{ role: "user", content: user }],
         },

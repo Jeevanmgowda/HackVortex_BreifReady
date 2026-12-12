@@ -11,6 +11,19 @@ describe("GET /api/health", () => {
     expect(data.ok).toBe(true);
     expect(data.status).toBe("healthy");
   });
+
+  it("reports llm true only when an API key is set", async () => {
+    const saved = process.env.ANTHROPIC_API_KEY;
+    try {
+      delete process.env.ANTHROPIC_API_KEY;
+      expect((await (await healthGet()).json()).llm).toBe(false);
+      process.env.ANTHROPIC_API_KEY = "test-key";
+      expect((await (await healthGet()).json()).llm).toBe(true);
+    } finally {
+      if (saved === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = saved;
+    }
+  });
 });
 
 describe("POST /api/review", () => {
