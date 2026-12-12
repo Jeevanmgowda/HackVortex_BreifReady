@@ -8,10 +8,11 @@ export type BuildPromptFn = (
   checklist: Field[],
 ) => { system: string; user: string };
 
-// Production calls ran past 15 s while writing the JSON; a retry after a timeout only doubles the wait.
-const LLM_TIMEOUT_MS = 25_000;
-const MAX_ATTEMPTS = 2; // 1 initial try + 1 automatic retry
+// Per attempt; two attempts keep the worst case at 30 s before the rules fallback.
+const LLM_TIMEOUT_MS = 15_000;
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+// Gemini often returns 503 "high demand" for one model while another is free, so the retry switches model.
+const BACKUP_MODEL = process.env.GEMINI_BACKUP_MODEL || "gemini-3.6-flash";
 
 const ItemArraySchema = z.array(ItemSchema);
 
@@ -61,14 +62,14 @@ export async function extractWithLLM(
 
   let lastError: unknown;
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+  for (const model of [DEFAULT_MODEL, BACKUP_MODEL]) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
     const started = Date.now();
 
     try {
       const response = await client.models.generateContent({
-        model: DEFAULT_MODEL,
+        model,
         contents: user,
         config: {
           systemInstruction: system,
@@ -86,15 +87,12 @@ export async function extractWithLLM(
 
       const items = parseItemsJson(response.text);
       // Timing only, never request text.
-      console.info("Gemini extraction ok", { model: DEFAULT_MODEL, ms: Date.now() - started });
+      console.info("Gemini extraction ok", { model, ms: Date.now() - started });
       return items;
     } catch (err) {
       lastError = controller.signal.aborted
-        ? new Error(`Gemini timed out after ${Date.now() - started} ms (model ${DEFAULT_MODEL})`)
+        ? new Error(`Gemini timed out after ${Date.now() - started} ms (model ${model})`)
         : err;
-      if (controller.signal.aborted || attempt === MAX_ATTEMPTS) {
-        break;
-      }
     } finally {
       clearTimeout(timer);
     }
