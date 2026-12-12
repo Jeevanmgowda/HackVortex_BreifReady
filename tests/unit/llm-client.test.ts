@@ -60,7 +60,7 @@ describe("lib/llm/client.ts", () => {
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
-  it("retries once on transient failure and succeeds on second attempt", async () => {
+  it("retries once with the backup model and succeeds on second attempt", async () => {
     const mockItems: Item[] = [
       {
         id: "item_budget",
@@ -75,12 +75,13 @@ describe("lib/llm/client.ts", () => {
     ];
 
     mockCreate
-      .mockRejectedValueOnce(new Error("429 rate limit"))
+      .mockRejectedValueOnce(new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'))
       .mockResolvedValueOnce({ text: JSON.stringify(mockItems) });
 
     const result = await extractWithLLM("Our budget is $5,000", CHECKLIST_FIELDS);
     expect(result[0].field).toBe("budget");
     expect(mockCreate).toHaveBeenCalledTimes(2);
+    expect(mockCreate.mock.calls[1][0].model).not.toBe(mockCreate.mock.calls[0][0].model);
   });
 
   it("throws after exhausting retry when LLM fails or returns invalid JSON", async () => {
@@ -92,7 +93,7 @@ describe("lib/llm/client.ts", () => {
     expect(mockCreate).toHaveBeenCalledTimes(2);
   });
 
-  it("gives up after one timeout instead of retrying", async () => {
+  it("tries the backup model after a timeout, then gives up within 30 s", async () => {
     vi.useFakeTimers();
     try {
       mockCreate.mockImplementation(
@@ -102,9 +103,10 @@ describe("lib/llm/client.ts", () => {
           ),
       );
       const result = expect(extractWithLLM("We need a website", CHECKLIST_FIELDS)).rejects.toThrow(/timed out after/);
-      await vi.advanceTimersByTimeAsync(25_000);
+      await vi.advanceTimersByTimeAsync(30_000);
       await result;
-      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(mockCreate).toHaveBeenCalledTimes(2);
+      expect(mockCreate.mock.calls[1][0].model).not.toBe(mockCreate.mock.calls[0][0].model);
     } finally {
       vi.useRealTimers();
     }
