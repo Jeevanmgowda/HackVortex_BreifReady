@@ -119,6 +119,31 @@ describe("lib/llm/client.ts", () => {
     expect(json.modeUsed).toBe("rules");
     expect(json.checklist).toHaveLength(10);
   });
+
+  it("checks hybrid quotes against the original text, not the redacted one", async () => {
+    const text = "Need a 5 page website. Call 98765 43210 for details about the booking form.";
+    const aiItems: Item[] = [
+      { id: "item_scope", field: "scope", label: "confirmed", quote: "Need a 5 page website", reason: "Stated.", question: null, impact: null, needsReview: false },
+      { id: "item_features", field: "features", label: "confirmed", quote: "Call [REDACTED_PHONE] for details about the booking form", reason: "Booking form.", question: null, impact: null, needsReview: false },
+    ];
+    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(aiItems) }] });
+
+    const res = await reviewPost(
+      new Request("http://localhost/api/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, mode: "hybrid" }),
+      }),
+    );
+    const json = await res.json();
+    expect(json.modeUsed).toBe("hybrid");
+    // The AI never saw the phone number.
+    expect(JSON.stringify(mockCreate.mock.calls[0][0])).not.toContain("98765 43210");
+    const features = json.items.find((i: Item) => i.field === "features");
+    expect(features.label).toBe("unclear");
+    expect(features.needsReview).toBe(true);
+    for (const it of json.items as Item[]) if (it.label === "confirmed") expect(text).toContain(it.quote);
+  });
 });
 
 describe("lib/brief/assemble.ts confirmed-only checklist & brief", () => {

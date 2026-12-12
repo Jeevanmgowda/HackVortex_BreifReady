@@ -43,8 +43,10 @@ export async function POST(request: Request) {
       try {
         // TODO(Thejas): pass buildPrompt from lib/llm/prompt.ts as 3rd argument
         const llmItems = await extractWithLLM(redactedText, CHECKLIST_FIELDS);
+        // The AI only sees redacted text, but quotes are checked against the original the user sees;
+        // a quote containing a [REDACTED_*] marker fails the exact-match gate and is flagged for review.
         const response = finalize(
-          redactedText,
+          text,
           llmItems.map((it) => ({
             field: it.field,
             label: it.label,
