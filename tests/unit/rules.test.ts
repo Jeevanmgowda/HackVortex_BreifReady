@@ -58,4 +58,21 @@ describe("lib/rules.ts", () => {
     expect(revItem?.question).toBeTruthy();
     expect(bare.questions.some((q) => q.field === "revisions")).toBe(true);
   });
+  it("marks hedged features, details-later and flexible budgets as unclear", () => {
+    const label = (text: string, field: string) => extractRules(text).find((i) => i.field === field)?.label;
+    expect(label("Clients should be able to book sessions and maybe pay online.", "features")).toBe("unclear");
+    expect(label("Clients should be able to book sessions.", "features")).toBe("confirmed");
+    expect(label("We will pay 50% advance.", "features")).toBeUndefined();
+    expect(label("We will share details later.", "content_owner")).toBe("unclear");
+    expect(label("We will share the photos and text.", "content_owner")).toBe("confirmed");
+    expect(label("Budget is flexible but not too much.", "budget")).toBe("unclear");
+    expect(label("Budget is flexible, around Rs 20,000.", "budget")).toBe("confirmed");
+  });
+
+  it("scores the fitness sample lower once hedges are unclear", () => {
+    const r = reviewRules("Hello, we are starting a fitness coaching business and want a professional website like the big gyms have. It should look premium and work well on mobile. Clients should be able to book sessions and maybe pay online. We will share details later. Need it ASAP, cost should be reasonable.");
+    const by = (f: string) => r.items.find((i) => i.field === f)?.label;
+    expect([by("features"), by("content_owner"), by("budget")]).toEqual(["unclear", "unclear", "unclear"]);
+    expect(r.clarityScore).toBeLessThan(32);
+  });
 });

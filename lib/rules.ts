@@ -13,6 +13,8 @@ const r = (s: string) => new RegExp(s, "i");
 const isContentDeliveryClause = (clause: string) =>
   /\b(?:photos?|images?|pictures?|text|copy|content|menu|logo|assets?|materials?|files?)\b/i.test(clause) &&
   !/\b(?:website|site|landing page|web ?app|launch|live|go live)\b/i.test(clause);
+const FEATURE = "(?:book(?:ing)?|appointment|registration|payments?|upi|donations?|log ?in|sign ?up|forms?|upload|e-?commerce|cart|checkout|map)";
+const HEDGE = "(?:maybe|might|possibly|optional(?:ly)?|if possible)";
 const CONTENT_OBJ = "\\b(?:copy|content|text|photos?|images?|pictures?|menu|details|info(?:rmation)?|assets?|materials?|write-?ups?|articles?|blogs?|posters?|event list)\\b";
 
 // Order matters: the first rule that hits a field wins.
@@ -25,8 +27,10 @@ const RULES: Rule[] = [
   { field: "pages", re: r("\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?\\b"), label: "confirmed", scope: "sentence", reason: "The client gives the number of pages." },
   { field: "pages", re: r("\\bhome\\b[^.!?\\n]*\\bpages\\b"), label: "confirmed", scope: "sentence", reason: "The client lists the pages." },
 
-  { field: "features", re: r("\\b(?:book(?:ing)?|appointment|registration|payments?|upi|donations?|log ?in|sign ?up|forms?|upload|e-?commerce|cart|checkout|map)\\b"), label: "confirmed", scope: "sentence", reason: "The client names a feature." },
+  { field: "features", re: r(`\\b${HEDGE}\\b[^.!?\\n]{0,30}?\\b(?:pay|${FEATURE})\\b`), label: "unclear", scope: "sentence", reason: "A feature is mentioned only as a maybe." },
+  { field: "features", re: r(`\\b${FEATURE}\\b`), label: "confirmed", scope: "sentence", reason: "The client names a feature." },
 
+  { field: "content_owner", re: r("\\b(?:i|we|they)(?:'ll| will)\\s+(?:give|send|share|provide)\\s+(?:the\\s+|more\\s+)?(?:details|info(?:rmation)?)\\s+later\\b"), label: "unclear", scope: "sentence", reason: "Promises details later but not who writes the text or supplies the photos." },
   { field: "content_owner", re: r(`\\b(?:i|we|they)(?:'ll| will)\\s+(?:give|send|supply|provide|share|write)\\b[^.!?\\n]{0,40}?${CONTENT_OBJ}|${CONTENT_OBJ}[^.!?\\n]{0,40}?\\b(?:i|we|they)(?:'ll| will)\\s+(?:give|send|supply|provide|share|write)\\b|\\b(?:copy|content|text)\\b[^.!?\\n]*\\b(?:is ready|will be given|provided by)\\b|\\bmain dunga\\b`), label: "confirmed", scope: "sentence", reason: "The client says who supplies the content." },
   { field: "content_owner", re: r("\\byou (?:arrange|write|source|provide)\\b"), label: "unclear", scope: "sentence", reason: "Covers only part of the content; who supplies the rest is unknown." },
 
@@ -39,6 +43,8 @@ const RULES: Rule[] = [
   { field: "budget", re: r(`\\bbudget\\b[^.!?\\n\\d]{0,20}(?:rs\\.?\\s?|₹|\\$)?${AMOUNT}(?:\\s?(?:rupees|inr|usd))?`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
   { field: "budget", re: r(`(?:rs\\.?|₹|inr|\\$|usd)\\s?${AMOUNT}`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
   { field: "budget", re: r(`${AMOUNT}\\s?(?:rupees|inr|usd|dollars)\\b`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
+
+  { field: "budget", re: r("\\bbudget\\b[^.!?\\n\\d]{0,20}\\b(?:flexible|open|negotiable|not fixed|tbd)\\b|\\b(?:flexible|open|negotiable)\\s+budget\\b"), label: "unclear", scope: "match", reason: "Budget is mentioned but no amount is given." },
 
   { field: "hosting", re: r("\\b(?:domain|hosting)\\b[^.!?\\n]{0,30}\\b(?:not decided|undecided|tbd|unsure|don'?t know|haven'?t decided|not sure|pending|later|yet)\\b|\\b(?:not decided|undecided|don'?t know|haven'?t decided|not sure)\\b[^.!?\\n]{0,30}\\b(?:domain|hosting)\\b"), label: "unclear", scope: "sentence", reason: "Hosting is mentioned but not yet decided." },
   { field: "hosting", re: r("\\b(?:hostinger|godaddy|namecheap|cloudflare|vercel|netlify|aws|digitalocean|bluehost|siteground)\\b|\\b(?:have|own|bought|purchased|got|already have|using|with|on)\\b[^.!?\\n]{0,25}\\b(?:domain|hosting|hosted)\\b|\\b(?:domain|hosting)\\b[^.!?\\n]{0,25}\\b(?:is ready|already bought|purchased|owned|sorted|set up|setup|on|with)\\b"), label: "confirmed", scope: "sentence", reason: "The client says how domain or hosting is handled." },
