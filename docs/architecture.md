@@ -1,6 +1,6 @@
 # BriefReady Architecture
 
-BriefReady turns a raw, vague client message into a structured project brief, a 10-point checklist, a 0–100 Clarity Score, and prioritized follow-up questions. It supports a local browser-only **Rules-only** mode (the default) and a server-assisted **Hybrid** mode powered by Google Gemini.
+BriefReady turns a raw, vague client message into a structured project brief, a 10-point checklist, a 0–100 Clarity Score, and prioritized follow-up questions. There is one mode: Google Gemini suggests the items on the server, and if Gemini is unconfigured, slow or fails, the built-in rules take over. If the server can't be reached at all, the same rules run in the browser.
 
 > **Key message:** **The AI only suggests. Code checks every quote, so nothing made up can be shown as Confirmed.**
 
@@ -11,8 +11,8 @@ BriefReady turns a raw, vague client message into a structured project brief, a 
 ```mermaid
 flowchart LR
   U["User pastes client message"] --> UI["Next.js page<br/>app/page.tsx"]
-  UI -- "Rules only (default)" --> R["Rules extractor<br/>lib/rules/extractor.ts (browser)"]
-  UI -- "Hybrid mode" --> API["POST /api/review<br/>app/api/review/route.ts"]
+  UI --> API["POST /api/review<br/>app/api/review/route.ts"]
+  UI -- "Server unreachable" --> R["Rules extractor<br/>lib/rules/extractor.ts (browser)"]
   API --> RED["Redact emails & phones<br/>lib/redact.ts"]
   RED -- "GEMINI_API_KEY set" --> G["Google Gemini<br/>gemini-3.8-flash suggests items"]
   RED -- "No API key" --> FB["Fall back to rules extractor<br/>modeUsed = rules"]
@@ -25,7 +25,7 @@ flowchart LR
   UI -- "Autosave draft text" --> LS[("Browser localStorage<br/>key: briefready-draft")]
 ```
 
-Rules-only mode runs completely inside the user's browser without calling the server, while Hybrid mode sends redacted text to Google Gemini on the server and always runs the same deterministic code checks before returning a result.
+Every review sends redacted text to the server; whichever extractor runs, the same deterministic code checks run before a result is returned.
 
 ---
 
@@ -46,7 +46,7 @@ Every AI or rule suggestion must pass three code checks in order—exact quote m
 
 ---
 
-## 3. One Hybrid request end to end
+## 3. One request end to end
 
 ```mermaid
 sequenceDiagram
@@ -56,9 +56,7 @@ sequenceDiagram
   participant LLM as Google Gemini (gemini-3.8-flash)
   participant VG as Verify Gates and Brief (lib/review.ts)
 
-  alt Rules-only mode (default)
-    B->>B: reviewRules(text) locally (never calls /api/review)
-  else Hybrid mode
+  alt Server reachable
     B->>API: POST /api/review { text, mode: "hybrid" }
     API->>API: Check body <= 64 KB (413) & Zod 10..5000 chars (400)
     API->>RED: redactPII(text)
@@ -82,10 +80,12 @@ sequenceDiagram
       VG-->>API: Zod-validated ReviewResponse (modeUsed: "rules")
       API-->>B: 200 ReviewResponse
     end
+  else Network error or 5xx
+    B->>B: reviewRules(text) locally, shows "AI is unavailable" note
   end
 ```
 
-In Hybrid mode, the server strips emails and phone numbers before calling Google Gemini, checks Gemini's quotes against the original unredacted text, and automatically falls back to the built-in rules if Gemini is unconfigured, slow, or fails.
+The server strips emails and phone numbers before calling Google Gemini, checks Gemini's quotes against the original unredacted text, and automatically falls back to the built-in rules if Gemini is unconfigured, slow, or fails.
 
 ---
 
@@ -95,7 +95,7 @@ In Hybrid mode, the server strips emails and phone numbers before calling Google
 flowchart TB
   P["Presentation & Browser State<br/>app/page.tsx · app/layout.tsx"] --> API["API Routes<br/>app/api/review/route.ts · app/api/health/route.ts"]
   API --> D["Pure Domain (browser + server)<br/>lib/schema.ts · lib/review.ts · lib/rules/extractor.ts<br/>lib/verify/* · lib/brief/* · lib/redact.ts · data/*.json"]
-  P -- "Rules-only & client fallback" --> D
+  P -- "Client fallback" --> D
   API --> EXT["External AI Adapter<br/>lib/llm/client.ts · lib/llm/prompt.ts -> @google/genai"]
   EXT -. "Item schema only" .-> D
 ```
@@ -120,7 +120,7 @@ The codebase separates the browser interface, API route handlers, pure verificat
 | Malformed JSON | HTTP `400` (`invalid_input`, no internal detail exposed) | `app/api/review/route.ts:19-34` |
 | Request text length | `10` to `5,000` characters (trimmed) -> HTTP `400` (`invalid_input`) | `lib/schema.ts:88`, `app/api/review/route.ts:23-34`, `app/page.tsx:10,148-149` |
 | Rate limiting | Sliding window, `10` requests a minute per IP (first `x-forwarded-for` address) on `/api/review` and `/api/merge` -> HTTP `429` with `Retry-After`. Kept in memory per server instance (not Upstash), so each Vercel instance counts on its own | `lib/rateLimit.ts` (`checkRateLimit`), `app/api/review/route.ts:38-39` |
-| Answer Merge | `POST /api/merge { text, answers, mode, prevItems }`: Hybrid extracts items from the redacted answers with Gemini, runs the same code gates on them, then merges into `prevItems` (a changed confirmed value becomes `unclear`). Falls back to rules without a key or on error. Rules-only merge runs in the browser and never calls the API | `app/api/merge/route.ts`, `lib/mergeClient.ts` (`mergeReview`) |
+| Answer Merge | `POST /api/merge { text, answers, mode, prevItems }`: Hybrid extracts items from the redacted answers with Gemini, runs the same code gates on them, then merges into `prevItems` (a changed confirmed value becomes `unclear`). Falls back to rules without a key or on error, and to a browser-side rules merge if the API can't be reached | `app/api/merge/route.ts`, `lib/mergeClient.ts` (`mergeReview`) |
 | LLM provider & model | Google Gemini via `@google/genai`, code default `gemini-3.8-flash` (`GEMINI_MODEL` override); one retry on `gemini-3.6-flash` (`GEMINI_BACKUP_MODEL` override). The live deploy sets `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` | `package.json:15`, `lib/llm/client.ts:1,13` |
 | LLM timeout & retry | `15,000 ms` (`15s`) timeout per attempt via `AbortController`; on any failure, one retry on the backup model, then fallback to rules | `lib/llm/client.ts:12-15,65-98` |
 | PII redaction | Server masks emails (`[REDACTED_EMAIL]`) and phones (`[REDACTED_PHONE]`) before LLM call; quotes verified against original text | `app/api/review/route.ts:40-48`, `lib/redact.ts:25-39` |

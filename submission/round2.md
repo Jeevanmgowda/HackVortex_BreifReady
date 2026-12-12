@@ -16,18 +16,18 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Feature (from Round 1) | Status | Notes |
 |---|---|---|
 | Paste box, 5,000-char limit, sample requests | Done | 3 samples in **Try a sample**; too-short and too-long requests get a clear error |
-| Rules-only extractor (runs in the browser, no API key) | Done | `lib/rules/extractor.ts`; in Rules-only mode nothing leaves the browser |
-| Hybrid mode: LLM extraction + code checks | Done | Google Gemini (`lib/llm/client.ts`, prompt in `lib/llm/prompt.ts`) proposes items from the redacted text, then the same code checks run on every item. Without `GEMINI_API_KEY`, or if Gemini fails, Hybrid falls back to rules and says so |
+| Rules extractor (no API key needed) | Done | `lib/rules/extractor.ts`; the fallback whenever the AI is unavailable, on the server or, if the server can't be reached, in the browser |
+| LLM extraction + code checks (one mode) | Done | Google Gemini (`lib/llm/client.ts`, prompt in `lib/llm/prompt.ts`) proposes items from the redacted text, then the same code checks run on every item. Without `GEMINI_API_KEY`, or if Gemini fails, the rules take over and the page says so |
 | Three labels with exact quotes | Done | Every quote is checked to appear word-for-word in the request |
 | Quote check: any quote not found word-for-word in the request is downgraded to Unclear and flagged | Done | Unit-tested with an invented quote; matters most once the LLM is connected |
 | Vague-word check (29-word list) | Done | `data/lexicon.json`; 4 words added after the test-set review |
 | 10-field checklist merge (anything skipped becomes Missing) | Done | |
 | Draft brief built only from Confirmed items | Done | Everything else reads *To be confirmed*, with the client's vague words shown as a note |
-| Clarity Score 0-100 (sum of confirmed field weights) | Done | In Rules only, the Very vague sample scores 10/100, as in the Round 1 worked example (Hybrid is stricter and scores it 0) |
+| Clarity Score 0-100 (sum of confirmed field weights) | Done | With the rules, the Very vague sample scores 10/100, as in the Round 1 worked example; Gemini is stricter and scores it 0 |
 | Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back |
 | Side-by-side view with evidence highlights | Done | Confirmed quotes in green, Unclear in amber; stacks on mobile |
 | Inline edit, Accept / Edit for flagged items | Done | Edit, Accept, change the label, add or delete an item; the score, brief, checklist and questions update at once |
-| Answer Merge (paste the client's reply) | Done | On the **Questions** tab: answered fields move to Confirmed with the reply's exact words, a changed answer is flagged Unclear, and the score updates. Hybrid uses `POST /api/merge`; Rules only runs in the browser |
+| Answer Merge (paste the client's reply) | Done | On the **Questions** tab: answered fields move to Confirmed with the reply's exact words, a changed answer is flagged Unclear, and the score updates. Uses `POST /api/merge`, with a browser-side rules merge if the API can't be reached |
 | Rate limiting | Done | 10 requests a minute per IP on both API routes, then a clear "try again in N seconds" message |
 | Copy as text or Markdown, .md download | Done | Copy brief / questions / checklist, Download .md |
 | Local draft save (browser only) | Done | Stretch goal; saved in localStorage only |
@@ -39,12 +39,12 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **Extraction:** rules engine in `lib/rules/extractor.ts`: ordered regex rules per field (dates, amounts in Rs/INR/$, page counts and lists, features, content owner, hosting, revisions), each returning an exact quote. The Gemini extractor feeds the same `finalize()` checks.
 - **Verification gates (all in code, never left to the LLM):** schema validation → exact-substring quote check → vague-word demotion → checklist merge → brief and Clarity Score assembled in code.
 - **Data:** no server storage of client text. Domain data in `data/`: `checklist.website.json` (10 fields with weights and default questions), `lexicon.json`, `samples.json`, `copy.md`.
-- **Testing:** 12-request labelled test set in `eval/corpus/` plus 64 Vitest tests in 12 files (`npm test`) and 2 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`); the Gemini client is tested with a mocked API, not live calls. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 75 of the hand-labelled gaps (missing-decision recall 100%). The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
+- **Testing:** 12-request labelled test set in `eval/corpus/` plus 63 Vitest tests in 12 files (`npm test`) and 2 Playwright end-to-end tests run at desktop and phone sizes (`npm run test:e2e`); the Gemini client is tested with a mocked API, not live calls. Rules mode labels 117 of 120 fields as expected (97.5%) on 12 synthetic requests, and flags all 75 of the hand-labelled gaps (missing-decision recall 100%). The same people wrote the rules and the labels, so this is a self-check, not real-world accuracy; a real benchmark is Round 3 work.
 - **Hosting:** Vercel.
 
 ### Tools, templates and AI used (disclosure)
 - **AI coding assistant: Claude Code (Anthropic).** Jeevan used it to build the rules extractor and connect it to the shared pipeline, resolve merges, polish the UI, add the security fixes and tests, and write PR descriptions. It also drafted the research summary, the test-set labels and this document, and made edits to the Figma file through the Figma connector. The team reviewed everything it produced, and it all passes `npm test`.
-- **AI model inside the app: Google Gemini** (`@google/genai`). The live site uses `gemini-3.5-flash-lite` (set by `GEMINI_MODEL`), and if Google reports it busy or it takes over 15 seconds, retries once on `gemini-3.1-flash-lite` (`GEMINI_BACKUP_MODEL`); the code default without those settings is `gemini-3.8-flash`. Used only in Hybrid mode; Rules-only mode uses no AI.
+- **AI model inside the app: Google Gemini** (`@google/genai`). The live site uses `gemini-3.5-flash-lite` (set by `GEMINI_MODEL`), and if Google reports it busy or it takes over 15 seconds, retries once on `gemini-3.1-flash-lite` (`GEMINI_BACKUP_MODEL`); the code default without those settings is `gemini-3.8-flash`. If Gemini is unavailable, the built-in rules run instead, with no AI.
 - **GitHub Copilot coding agent:** opened draft pull requests to fix CI checks (PRs #9 and #17, both reviewed and merged by Jeevan; #12–#15 were closed without merging).
 - **Other AI tools used by teammates:** [each member: name the AI tools you used and what for, or write "none"].
 - **Starter code:** the standard `create-next-app` scaffold for Next.js 16. No code written before the event; the empty Dec 10 commit only created the repository.
@@ -55,7 +55,8 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 ## 5. What changed from the Round 1 proposal, and why
 | Change | Why it's the better call |
 |---|---|
-| Rules-only mode built first, LLM added on top | The core workflow had to run end to end for judges even with no API credits or an outage. The verification gates are the same in both modes. |
+| Rules-only mode built first, LLM added on top | The core workflow had to run end to end for judges even with no API credits or an outage. The verification gates are the same for both extractors. |
+| Hybrid / Rules only switch removed; one mode with automatic fallback | Users shouldn't have to choose an engine. The AI runs by default, and the rules take over on their own (with a note on screen) if it's unavailable. |
 | Simple in-memory rate limit instead of Upstash; no Supabase | 10 requests a minute per IP is enough to protect the Gemini quota during judging without another paid service. Client text is still never stored. |
 | Survey and interviews replaced by desk research on 17 public job posts | Real data in the time we had: 16 of 17 posts didn't say who supplies content or give design references, none stated revisions, median Clarity 36/100 (`research/findings.md`). |
 | Test set is 12 synthetic requests, not 30+ real dual-labelled ones | Enough to check the pipeline end to end; the real benchmark is Round 3 work (below). |

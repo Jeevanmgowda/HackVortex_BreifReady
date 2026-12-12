@@ -65,7 +65,7 @@ export function computeMergeSummary(
 }
 
 /**
- * Browser-side merge for Rules-only mode, and the fallback when POST /api/merge can't be reached.
+ * Browser-side rules merge: the fallback when POST /api/merge can't be reached.
  * - Keeps original confirmed items intact unless contradicted by answers.
  * - Flags contradictions as `unclear` with a clarifying question.
  * - Promotes newly answered missing/unclear items using exact quotes from `answers`.
@@ -74,9 +74,7 @@ export function mockMergeReview(
   originalText: string,
   answers: string,
   prevItems: Item[],
-  mode: "hybrid" | "rules",
 ): ReviewResponse {
-  void mode; // the browser merge is always rules-based
   return mergeReview(originalText, answers, reviewRules(answers).items, prevItems, "rules");
 }
 
@@ -146,20 +144,11 @@ export function mergeReview(
   });
 }
 
-/**
- * Rules-only merge runs in the browser, so in that mode nothing leaves the browser.
- * Also turns on the Rules-only tip on HTTP 429 responses in Hybrid mode.
- */
-export const MERGE_SUPPORTS_LOCAL_RULES = true;
-
 export class MergeRateLimitError extends Error {
   readonly info: RateLimitErrorInfo;
 
-  constructor(
-    retryAfterHeader: string | null | undefined,
-    options?: { showRulesOnlyTip?: boolean },
-  ) {
-    const info = formatRateLimitError(retryAfterHeader, options);
+  constructor(retryAfterHeader: string | null | undefined) {
+    const info = formatRateLimitError(retryAfterHeader);
     super(info.message);
     this.name = "MergeRateLimitError";
     this.info = info;
@@ -167,7 +156,7 @@ export class MergeRateLimitError extends Error {
 }
 
 /**
- * Submits `{ text, answers, mode, prevItems }` to `POST /api/merge`.
+ * Submits `{ text, answers, prevItems }` to `POST /api/merge` (AI first; the server falls back to rules).
  * Surfaces HTTP 429 rate-limit errors without falling back to mock data.
  * Falls back cleanly to `mockMergeReview` only when `/api/merge` is unavailable
  * without interfering with `/api/review`.
@@ -175,29 +164,19 @@ export class MergeRateLimitError extends Error {
 export async function submitAnswerMerge(params: {
   text: string;
   answers: string;
-  mode: "hybrid" | "rules";
   prevItems: Item[];
 }): Promise<MergeResult> {
-  const { text, answers, mode, prevItems } = params;
-
-  if (MERGE_SUPPORTS_LOCAL_RULES && mode === "rules") {
-    return {
-      response: mockMergeReview(text, answers, prevItems, mode),
-      usedMock: true,
-    };
-  }
+  const { text, answers, prevItems } = params;
 
   try {
     const res = await fetch("/api/merge", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, answers, mode, prevItems }),
+      body: JSON.stringify({ text, answers, mode: "hybrid", prevItems }),
     });
 
     if (res.status === 429) {
-      throw new MergeRateLimitError(res.headers.get("Retry-After"), {
-        showRulesOnlyTip: MERGE_SUPPORTS_LOCAL_RULES && mode === "hybrid",
-      });
+      throw new MergeRateLimitError(res.headers.get("Retry-After"));
     }
 
     if (res.ok) {
@@ -215,7 +194,7 @@ export async function submitAnswerMerge(params: {
   }
 
   return {
-    response: mockMergeReview(text, answers, prevItems, mode),
+    response: mockMergeReview(text, answers, prevItems),
     usedMock: true,
   };
 }
