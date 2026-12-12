@@ -26,7 +26,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "invalid_input",
-          detail: parsed.error.flatten(),
           message: tooLong
             ? "Requests are limited to 5,000 characters."
             : "Paste at least a sentence of the client's request.",
