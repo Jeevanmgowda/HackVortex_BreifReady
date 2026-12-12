@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { MOCK_REVIEW_RESPONSE } from "@/lib/mockReviewResponse";
+import { ReviewResponse } from "@/lib/schema";
+import { computeClarityScore, getClarityBand } from "@/lib/brief/clarity";
+import { derive } from "@/lib/brief/assemble";
+
+describe("lib/brief/clarity.ts", () => {
+  it("computes deterministic Clarity Score for worked example", () => {
+    // scope (10 * 1.0) + unclear (0) + missing (0) = 10
+    const score = computeClarityScore(MOCK_REVIEW_RESPONSE.items);
+    expect(score).toBe(10);
+    expect(getClarityBand(score)).toBe("Not ready to quote");
+  });
+
+  it("maps Clarity Score bands accurately", () => {
+    expect(getClarityBand(0)).toBe("Not ready to quote");
+    expect(getClarityBand(39)).toBe("Not ready to quote");
+    expect(getClarityBand(40)).toBe("Needs answers");
+    expect(getClarityBand(74)).toBe("Needs answers");
+    expect(getClarityBand(75)).toBe("Ready to quote");
+    expect(getClarityBand(100)).toBe("Ready to quote");
+  });
+});
+
+describe("lib/brief/assemble.ts", () => {
+  it("derives brief, 10 checklist rows, and max 8 ranked questions from items", () => {
+    const result = derive(MOCK_REVIEW_RESPONSE.items);
+
+    expect(result.clarityScore).toBe(10);
+    expect(result.brief.confirmed).toHaveLength(1);
+    expect(result.brief.confirmed[0].quote).toBe("build a website");
+    expect(result.brief.toBeConfirmed).toHaveLength(9);
+    expect(result.checklist).toHaveLength(10);
+    expect(result.questions.length).toBeGreaterThanOrEqual(5);
+    expect(result.questions.length).toBeLessThanOrEqual(8);
+  });
+
+  it("validates MOCK_REVIEW_RESPONSE against ReviewResponse Zod contract", () => {
+    const parsed = ReviewResponse.safeParse(MOCK_REVIEW_RESPONSE);
+    expect(parsed.success).toBe(true);
+  });
+});

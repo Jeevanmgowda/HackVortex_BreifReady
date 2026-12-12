@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import samples from "@/data/samples.json";
 import { reviewRules } from "@/lib/review";
-import type { Item, Label, ReviewResponse } from "@/lib/schema";
+import type { ChecklistRow, Item, Label, ReviewResponse } from "@/lib/schema";
 
 type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
@@ -45,9 +45,9 @@ function Badge({ label }: { label: Label }) {
   );
 }
 
-function clarityText(n: number) {
-  return `Clarity ${n}/100: ${n < 40 ? "not ready to quote" : n < 80 ? "needs a few answers" : "ready to quote"}`;
-}
+// Unclear rows show what the client said, so the gap is visible in the brief.
+const note = (c: ChecklistRow) => (c.status === "unclear" ? `Client said "${c.value}"` : null);
+const shown = (c: ChecklistRow) => (c.status === "confirmed" ? c.value : "To be confirmed");
 
 /** Splits the request into plain and highlighted runs, one per quoted item. */
 function highlight(text: string, items: Item[]) {
@@ -69,10 +69,10 @@ function highlight(text: string, items: Item[]) {
 }
 
 const briefMd = (r: ReviewResponse) =>
-  "# Project brief (draft)\n\n" + r.brief.map((b) => `- **${b.label}:** ${b.value}${b.note ? ` (${b.note})` : ""}`).join("\n");
-const questionsText = (r: ReviewResponse) => INTRO + "\n\n" + r.questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
+  "# Project brief (draft)\n\n" + r.checklist.map((c) => `- **${c.title}:** ${shown(c)}${note(c) ? ` (${note(c)})` : ""}`).join("\n");
+const questionsText = (r: ReviewResponse) => INTRO + "\n\n" + r.questions.map((q, i) => `${i + 1}. ${q.question}`).join("\n");
 const checklistMd = (r: ReviewResponse) =>
-  "# Checklist\n\n" + r.checklist.map((c) => `- [${c.done ? "x" : " "}] ${c.label}${c.detail ? `: ${c.detail}` : ""}`).join("\n");
+  "# Checklist\n\n" + r.checklist.map((c) => `- [${c.status === "confirmed" ? "x" : " "}] ${c.title}${c.status !== "missing" ? `: ${c.value}` : ""}`).join("\n");
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -268,11 +268,11 @@ export default function Home() {
             </div>
           ) : (
             <>
-              <h2 id="res-h" className={`text-xl font-bold ${result.clarityScore < 40 ? "text-bad" : result.clarityScore < 80 ? "text-warn" : "text-ok"}`}>
-                {clarityText(result.clarityScore)}
+              <h2 id="res-h" className={`text-xl font-bold ${result.clarityScore < 40 ? "text-bad" : result.clarityScore < 75 ? "text-warn" : "text-ok"}`}>
+                Clarity {result.clarityScore}/100: {result.brief.clarityBand.toLowerCase()}
               </h2>
               <div className="mt-2 h-2 rounded-full bg-line" role="meter" aria-label="Clarity score" aria-valuenow={result.clarityScore} aria-valuemin={0} aria-valuemax={100}>
-                <div className={`h-2 rounded-full ${result.clarityScore < 40 ? "bg-bad" : result.clarityScore < 80 ? "bg-warn" : "bg-ok"}`} style={{ width: `${result.clarityScore}%` }} />
+                <div className={`h-2 rounded-full ${result.clarityScore < 40 ? "bg-bad" : result.clarityScore < 75 ? "bg-warn" : "bg-ok"}`} style={{ width: `${result.clarityScore}%` }} />
               </div>
               {stale && <p className="mt-2 text-xs text-muted">The request has changed since this review. Select Review again to update it.</p>}
 
@@ -299,14 +299,14 @@ export default function Home() {
               <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]">
                 {tab === "items" &&
                   items.map((i) => {
-                    const brief = result.brief.find((b) => b.field === i.field)!;
+                    const row = result.checklist.find((c) => c.field === i.field);
                     return (
                       <article key={i.id} className="flex items-start gap-3 rounded-lg border border-line p-3">
                         <span className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`} aria-hidden="true" />
                         <Badge label={i.label} />
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold">
-                            {brief.label}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
+                            {row?.title ?? i.field}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
                           </h3>
                           <p className="text-sm text-muted">{i.reason}</p>
                         </div>
@@ -318,12 +318,12 @@ export default function Home() {
                   <>
                     <p className="rounded-lg bg-banner px-3 py-2 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
                     <dl>
-                      {result.brief.map((b) => (
-                        <div key={b.field} className="flex gap-4 border-b border-line py-2.5">
-                          <dt className="w-36 shrink-0 text-sm font-semibold">{b.label}</dt>
+                      {result.checklist.map((c) => (
+                        <div key={c.field} className="flex gap-4 border-b border-line py-2.5">
+                          <dt className="w-36 shrink-0 text-sm font-semibold">{c.title}</dt>
                           <dd className="min-w-0">
-                            <span className={`text-sm font-semibold ${b.quote ? "text-ok" : "text-bad"}`}>{b.value}</span>
-                            {b.note && <span className="block text-xs text-muted">{b.note}</span>}
+                            <span className={`text-sm font-semibold ${c.status === "confirmed" ? "text-ok" : "text-bad"}`}>{shown(c)}</span>
+                            {note(c) && <span className="block text-xs text-muted">{note(c)}</span>}
                           </dd>
                         </div>
                       ))}
@@ -333,7 +333,7 @@ export default function Home() {
 
                 {tab === "checklist" &&
                   ([true, false] as const).map((done) => {
-                    const rows = result.checklist.filter((c) => c.done === done);
+                    const rows = result.checklist.filter((c) => (c.status === "confirmed") === done);
                     return rows.length ? (
                       <div key={String(done)} className="space-y-2">
                         <h3 className="pt-1 text-xs font-semibold uppercase text-muted">{done ? "Confirmed" : `To be confirmed (${rows.length})`}</h3>
@@ -343,8 +343,9 @@ export default function Home() {
                               {done && <Icon name="check" />}
                             </span>
                             <div>
-                              <p className="text-sm font-medium">{c.label}</p>
-                              {c.detail && <p className="text-xs text-muted">{c.detail}</p>}
+                              <p className="text-sm font-medium">{c.title}</p>
+                              {c.status === "confirmed" && <p className="text-xs text-muted">{c.value}</p>}
+                              {c.status === "unclear" && <p className="text-xs text-muted">&quot;{c.value}&quot; needs a firm answer</p>}
                             </div>
                           </div>
                         ))}
@@ -360,7 +361,7 @@ export default function Home() {
                         <li key={q.field} className="flex gap-3 rounded-lg border border-line p-3">
                           <span className="text-sm font-bold text-primary">{n + 1}</span>
                           <div>
-                            <p className="text-sm font-medium">{q.text}</p>
+                            <p className="text-sm font-medium">{q.question}</p>
                             <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">{q.impact}</span>
                           </div>
                         </li>
