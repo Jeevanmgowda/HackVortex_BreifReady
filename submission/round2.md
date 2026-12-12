@@ -47,7 +47,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 - **Other AI tools used by teammates:** [each member: name the AI tools you used and what for, or write "none"].
 - **Starter code:** the standard `create-next-app` scaffold for Next.js 16. No code written before the event; the empty Dec 10 commit only created the repository.
 - **Templates added, then removed:** on Dec 12 we added an agent-workspace template (GSD / Ralph Loop prompts and validation scripts for AI agents) and generated output from Graphify (a code-map tool). Neither was ever part of the app. Graphify output and most of the template were removed; three GSD planning notes (`.gsd/ROADMAP.md`, `SPEC.md`, `STATE.md`) came back with the frontend branch (PR #10) and are still in the repository. They are planning notes, not app code. The commit history shows all of it.
-- **Open-source libraries:** Next.js, React, Tailwind CSS, Zod, Vitest, Google Gen AI SDK (`@google/genai`), Lucide icons; Plus Jakarta Sans font (SIL Open Font License).
+- **Open-source libraries:** Next.js, React, Tailwind CSS, Zod, Vitest, Google Gen AI SDK (`@google/genai`), Lucide icon shapes (copied into the code as SVG paths, ISC License); Plus Jakarta Sans font (SIL Open Font License).
 - **Data:** the 12-request test set is synthetic, written by the team with AI help. The desk research reviews 17 public Freelancer.com posts, cited by link. An AI agent labelled them, and no person has checked those labels yet (`research/findings.md`).
 
 ## 5. What changed from the Round 1 proposal, and why
