@@ -65,7 +65,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | Answer Merge built in Round 2 instead of Round 3 | It was our first Round 3 idea, but it closes the loop the product is for: paste the client's reply and the brief fills in with their exact words. A first version is live; Round 3 extends it (below). |
 
 ## 6. Three major improvements for Round 3
-1. **Answer Merge, many rounds.** A first version is live: paste the client's reply and answered fields fill in. Round 3 keeps the whole back-and-forth as a thread, shows which reply each answer came from, and drafts the next message, so the brief goes from first message to agreed scope in one place.
+1. **Answer Merge, many rounds.** Today you can paste one client reply and the answered fields fill in. In Round 3 the tool keeps every reply in one thread, shows which message each answer came from, and drafts the next set of questions, until every field is Confirmed.
 2. **A real, measured benchmark, with the extractor tuned against it.** Collect 50+ real requests (job posts plus requests shared with permission), label each twice, and publish label accuracy, missing-field recall and zero invented quotes. Then tune the prompts, rules and vague-word list against it, with special attention to casual and Indian-English requests.
 3. **Project types beyond websites.** Add checklists, weights and question sets for mobile apps, branding and content projects, with automatic project-type detection. The checklist format already supports this.
 
