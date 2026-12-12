@@ -112,7 +112,8 @@ export default function Home() {
         const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, mode }) });
         if (res.status === 400) {
           setLoading(false);
-          return setError((await res.json()).message);
+          const body = await res.json();
+          return setError(typeof body.message === "string" ? body.message : "Enter a request between 10 and 5,000 characters.");
         }
         if (!res.ok) throw new Error(String(res.status));
         r = await res.json();
