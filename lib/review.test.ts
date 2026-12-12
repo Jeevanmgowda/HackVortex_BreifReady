@@ -23,6 +23,29 @@ describe("review pipeline (rules mode)", () => {
     expect(r.items.find((i) => i.field === "budget")).toMatchObject({ label: "unclear", needsReview: true });
   });
 
+  it("keeps the AI's own question, unless its quote failed the check", () => {
+    const text = "We need a traffic platform with an interactive city map. Budget is around 20k.";
+    const ask = "Which screens does the platform need besides the city map?";
+    const r = finalize(text, [
+      { field: "pages", label: "unclear", quote: "an interactive city map", reason: "x", question: ask },
+      { field: "budget", label: "unclear", quote: "around 50k", reason: "x", question: "Is 50k firm?" },
+      { field: "scope", label: "confirmed", quote: "a traffic platform", reason: "x", question: "ignored" },
+    ], "hybrid");
+    const by = Object.fromEntries(r.items.map((i) => [i.field, i]));
+    expect(by.pages.question).toBe(ask);
+    // Invented quote: back to the checklist question, never the AI's wording about text the client didn't write.
+    expect(by.budget).toMatchObject({ needsReview: true });
+    expect(by.budget.question).not.toContain("50k");
+    expect(by.scope.question).toBeNull();
+  });
+
+  it("quotes the client without doubled punctuation in the fallback question", () => {
+    const r = finalize("Interactive city map with monitored junctions.", [
+      { field: "pages", label: "unclear", quote: "Interactive city map with monitored junctions.", reason: "x" },
+    ], "rules");
+    expect(r.items.find((i) => i.field === "pages")?.question).toMatch(/^You mentioned "Interactive city map with monitored junctions"\. /);
+  });
+
   it("never invents a quote and never confirms a vague word, on every test request", () => {
     for (const req of corpus) {
       for (const i of reviewRules(req.text).items) {

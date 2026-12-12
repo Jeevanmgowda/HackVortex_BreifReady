@@ -14,22 +14,24 @@ const cap = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" 
 export function finalize(text: string, raw: RawItem[], modeUsed: "hybrid" | "rules"): ReviewResponse {
   const seen = new Set<Field>();
   const items: Item[] = [];
-  const add = (field: Field, label: Item["label"], quote: string | null, reason: string) => {
+  const add = (field: Field, label: Item["label"], quote: string | null, reason: string, question: string | null = null) => {
     seen.add(field);
-    items.push({ id: `item_${field}`, field, label, quote, reason: cap(reason, 160), question: null, impact: null, needsReview: false });
+    items.push({ id: `item_${field}`, field, label, quote, reason: cap(reason, 160), question: question?.trim() ? cap(question.trim(), 200) : null, impact: null, needsReview: false });
   };
-  for (const r of raw) if (r.field !== "other" && !seen.has(r.field)) add(r.field, r.label, r.quote, r.reason);
+  for (const r of raw) if (r.field !== "other" && !seen.has(r.field)) add(r.field, r.label, r.quote, r.reason, r.question);
   // A vague word on its own marks an otherwise empty field unclear.
   for (const v of VAGUE) {
     const m = v.re.exec(text);
     if (m && !seen.has(v.field)) add(v.field, "unclear", m[0], v.reason);
   }
 
-  // Unclear questions quote the client back to them, so the reply reads as listening.
   const verified = runVerifyGates(items, text, LEXICON).map((it) => {
     const spec = CHECKLIST_SPEC_BY_FIELD[it.field];
-    if (it.label === "confirmed" || !spec) return it;
-    const lead = it.label === "unclear" && it.quote ? `You mentioned "${it.quote}". ` : "";
+    if (it.label === "confirmed" || !spec) return { ...it, question: null };
+    // Keep the AI's question, which fits the actual project, unless its quote failed the exact-match check.
+    if (it.question && !it.needsReview) return { ...it, impact: it.impact ?? spec.defaultImpact };
+    // Otherwise the checklist question; unclear ones quote the client back, so the reply reads as listening.
+    const lead = it.label === "unclear" && it.quote && !it.needsReview ? `You mentioned "${it.quote.replace(/[.!?,;:\s]+$/, "")}". ` : "";
     const question = lead.length + spec.defaultQuestion.length <= 200 ? lead + spec.defaultQuestion : spec.defaultQuestion;
     return { ...it, impact: it.impact ?? spec.defaultImpact, question };
   });
