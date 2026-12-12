@@ -74,6 +74,21 @@ test("a refresh keeps the review", async ({ page }) => {
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
 });
 
+test("the sample menu opens above the sticky score bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 }); // tablet: sticky bar and header menu both show, and overlap
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByTestId("mobile-sticky-clarity")).toBeVisible();
+  await page.getByTestId("sample-selector-button").click();
+  for (const option of await page.locator('[data-testid^="sample-option-"]').all()) {
+    const box = (await option.boundingBox())!;
+    const onTop = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid^="sample-option-"]')?.getAttribute("data-testid") ?? null,
+      [box.x + box.width / 2, box.y + box.height - 4], // near the bottom edge, where the bar would cover it
+    );
+    expect(onTop).toBe(await option.getAttribute("data-testid"));
+  }
+});
+
 test("a software request gets the software checklist, and the type can be switched", async ({ page }) => {
   await page.getByTestId("paste-textarea").fill(
     "Build an AI-powered traffic monitoring platform: integrate CCTV camera feeds, detect vehicles with computer vision, and an admin dashboard.",
