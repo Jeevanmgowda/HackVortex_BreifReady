@@ -1,5 +1,5 @@
-import type { ClarityBand, Item, Label } from "../schema";
-import { CHECKLIST_SPEC_BY_FIELD } from "../verify/checklist";
+import type { ClarityBand, Item, Label, ProjectType } from "../schema";
+import { checklistFor } from "../verify/checklist";
 
 const LABEL_CREDIT: Record<Label, number> = {
   confirmed: 1.0,
@@ -11,11 +11,12 @@ const LABEL_CREDIT: Record<Label, number> = {
  * Computes deterministic Clarity Score (0-100) from checklist item labels.
  * If multiple items exist for the same field, takes the highest credit for that field.
  */
-export function computeClarityScore(items: Item[]): number {
+export function computeClarityScore(items: Item[], type: ProjectType = "website"): number {
+  const { byField } = checklistFor(type);
   const bestCreditByField = new Map<string, number>();
 
   for (const item of items) {
-    if (!CHECKLIST_SPEC_BY_FIELD[item.field]) continue;
+    if (!byField[item.field]) continue;
     const credit = LABEL_CREDIT[item.label];
     const prev = bestCreditByField.get(item.field) ?? 0;
     if (credit > prev) {
@@ -25,7 +26,7 @@ export function computeClarityScore(items: Item[]): number {
 
   let total = 0;
   for (const [field, credit] of bestCreditByField.entries()) {
-    const weight = CHECKLIST_SPEC_BY_FIELD[field]?.weight ?? 0;
+    const weight = byField[field]?.weight ?? 0;
     total += weight * credit;
   }
 

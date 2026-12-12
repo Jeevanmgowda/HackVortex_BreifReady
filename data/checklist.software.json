@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "projectType": "software",
+  "clarityRule": "clarityScore = sum of weight for every field labelled confirmed. Unclear and missing add 0. Weights sum to 100. Same 10 field ids as the website checklist, with software meanings.",
+  "fields": [
+    {
+      "field": "scope",
+      "label": "Product goal",
+      "weight": 10,
+      "impact": "scope",
+      "why": "Says what the software must do and for whom. Without it nothing else can be quoted.",
+      "question": "In one or two sentences, what problem should this software solve, and for which users?"
+    },
+    {
+      "field": "pages",
+      "label": "Screens and modules",
+      "weight": 12,
+      "impact": "cost",
+      "why": "The number of screens, modules or apps (web, mobile, admin) drives effort more than anything else.",
+      "question": "Which screens or modules do you need (for example a dashboard, an admin panel, a mobile app)?"
+    },
+    {
+      "field": "features",
+      "label": "Features and integrations",
+      "weight": 14,
+      "impact": "cost",
+      "why": "Each feature, AI model and outside system to connect (payments, cameras, existing databases, APIs) adds work.",
+      "question": "Which features and outside systems must it include or connect to (for example logins, payments, existing databases or APIs)?"
+    },
+    {
+      "field": "content_owner",
+      "label": "Data and content",
+      "weight": 10,
+      "impact": "timeline",
+      "why": "Software is blocked until someone supplies the data, datasets, accounts or content it runs on.",
+      "question": "Who will provide the data the software needs (for example datasets, sample files or access to existing systems), and when?"
+    },
+    {
+      "field": "design_refs",
+      "label": "Users and design",
+      "weight": 6,
+      "impact": "scope",
+      "why": "Who uses it, on which devices, and any design system or reference product shape the interface work.",
+      "question": "Who will use it and on which devices, and is there an existing design or product we should follow?"
+    },
+    {
+      "field": "deadline",
+      "label": "Deadline",
+      "weight": 14,
+      "impact": "timeline",
+      "why": "A fixed launch or pilot date changes how the work is staffed and phased.",
+      "question": "By what date do you need a first working version, and is that date fixed?"
+    },
+    {
+      "field": "budget",
+      "label": "Budget",
+      "weight": 14,
+      "impact": "cost",
+      "why": "Without a range you cannot tell whether the request fits before quoting.",
+      "question": "What budget range do you have in mind for this project?"
+    },
+    {
+      "field": "hosting",
+      "label": "Infrastructure",
+      "weight": 8,
+      "impact": "cost",
+      "why": "Cloud, on-premise or existing servers, and any security or compliance rules, change cost and setup.",
+      "question": "Where should it run (your servers, a cloud provider, or should we set that up), and are there security or compliance rules?"
+    },
+    {
+      "field": "done_criteria",
+      "label": "Acceptance criteria",
+      "weight": 8,
+      "impact": "scope",
+      "why": "Measurable targets (accuracy, speed, users supported) decide when the work is finished.",
+      "question": "What must the software achieve to be accepted (for example an accuracy, speed or number of users)?"
+    },
+    {
+      "field": "revisions",
+      "label": "Support and maintenance",
+      "weight": 4,
+      "impact": "cost",
+      "why": "Bug fixes, updates and model retraining after launch are ongoing cost.",
+      "question": "What support do you need after launch (for example bug fixes, updates or retraining models), and for how long?"
+    }
+  ]
+}
