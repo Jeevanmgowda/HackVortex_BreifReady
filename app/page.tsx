@@ -205,8 +205,11 @@ function Badge({ label }: { label: Label }) {
   );
 }
 
-const note = (c: ChecklistRow) =>
-  c.status === "unclear" ? `Client said "${c.value}"` : null;
+// Checklist rows only carry the quote for Confirmed fields, so the vague words come from the item.
+const note = (c: ChecklistRow, items: Item[]) => {
+  const quote = c.status === "unclear" ? items.find((i) => i.field === c.field)?.quote : null;
+  return quote ? `Client said "${quote}"` : null;
+};
 const shown = (c: ChecklistRow) =>
   c.status === "confirmed" ? c.value : "To be confirmed";
 
@@ -215,7 +218,7 @@ const briefMd = (r: ReviewResponse) =>
   r.checklist
     .map(
       (c) =>
-        `- **${c.title}:** ${shown(c)}${note(c) ? ` (${note(c)})` : ""}`,
+        `- **${c.title}:** ${shown(c)}${note(c, r.items) ? ` (${note(c, r.items)})` : ""}`,
     )
     .join("\n");
 
@@ -1458,9 +1461,9 @@ export default function Home() {
                             >
                               {shown(c)}
                             </span>
-                            {note(c) && (
+                            {note(c, result.items) && (
                               <span className="block text-xs text-muted">
-                                {note(c)}
+                                {note(c, result.items)}
                               </span>
                             )}
                           </dd>
