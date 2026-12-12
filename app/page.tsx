@@ -19,6 +19,8 @@ const ICONS = {
   alert: <><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></>,
   info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></>,
   chevron: <path d="m6 9 6 6 6-6" />,
+  loader: <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
+  copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>,
 };
 function Icon({ name, className = "size-3.5" }: { name: keyof typeof ICONS; className?: string }) {
   return (
@@ -34,6 +36,13 @@ const LABEL: Record<Label, { word: string; icon: keyof typeof ICONS; text: strin
   confirmed: { word: "Confirmed", icon: "check", text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok", mark: "bg-ok-bg border-b-2 border-ok" },
 };
 const ORDER: Label[] = ["missing", "unclear", "confirmed"];
+const VAGUE_SAMPLE = samples.samples.find((x) => x.id === "sample_vague")!.text;
+const STEPS = [
+  ["Paste the client's message", "Exactly as they sent it. Remove names and phone numbers first."],
+  ["Review the request", "Ten brief items are checked and marked Confirmed, Unclear or Missing."],
+  ["Send back the questions", "Up to 8, most costly gaps first, ready to copy as one message."],
+];
+const tone = (n: number) => (n < 40 ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" } : n < 75 ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" } : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" });
 
 function Badge({ label }: { label: Label }) {
   const l = LABEL[label];
@@ -118,7 +127,8 @@ export default function Home() {
     }
   }, [text]);
 
-  async function review() {
+  async function review(input = text) {
+    const text = input;
     setError(null);
     if (text.trim().length < 10) return setError("Paste at least a sentence so there is something to review.");
     if (text.length > MAX) return setError("This request is over 5,000 characters. Shorten it and try again.");
@@ -182,7 +192,15 @@ export default function Home() {
     setTimeout(() => setToast(""), 2500);
   }
 
+  function tryVague() {
+    textRef.current = VAGUE_SAMPLE; // review() compares against this before showing a result
+    setText(VAGUE_SAMPLE);
+    review(VAGUE_SAMPLE);
+  }
+
   const stale = result && text !== reviewed;
+  const counts = result ? Object.fromEntries(ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length])) as Record<Label, number> : null;
+  const t = result ? tone(result.clarityScore) : null;
   const items = result ? [...result.items].sort((a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label)) : [];
   const btn = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
   const primary = `${btn} bg-primary text-white hover:bg-[#115e59]`;
@@ -192,6 +210,7 @@ export default function Home() {
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold">Skip to content</a>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-8">
+        <div className="flex items-center gap-4">
         <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
           <img src="/logo.svg" alt="" width={34} height={34} />
@@ -200,6 +219,8 @@ export default function Home() {
             <span className="text-primary">Ready</span>
           </span>
         </h1>
+        <p className="hidden border-l border-line pl-4 text-sm text-muted md:block">Check a client request before you quote</p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Mode" className="flex rounded-lg border border-line p-0.5">
             {(["hybrid", "rules"] as Mode[]).map((m) => (
@@ -246,7 +267,7 @@ export default function Home() {
 
       <main id="main" className="grid flex-1 gap-4 p-4 sm:p-8 lg:grid-cols-2">
         {/* Request */}
-        <section aria-labelledby="req-h" className="flex flex-col rounded-lg border border-line bg-surface p-5">
+        <section aria-labelledby="req-h" className="flex flex-col rounded-xl border border-line bg-surface p-5 shadow-sm">
           <h2 id="req-h" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Original request</h2>
           {editing || !result ? (
             <>
@@ -275,6 +296,11 @@ export default function Home() {
                   ),
                 )}
               </p>
+              <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true">
+                <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-b-2 border-ok bg-ok-bg" />Confirmed</span>
+                <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-b-2 border-dashed border-warn bg-warn-bg" />Unclear</span>
+                <span>Missing items have no words to highlight</span>
+              </p>
               <button onClick={() => setEditing(true)} className="mt-2 min-h-11 text-sm font-semibold text-primary underline cursor-pointer">
                 Edit request
               </button>
@@ -283,33 +309,64 @@ export default function Home() {
           {error && <p role="alert" className="mt-3 rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad">{error}</p>}
           <div className="mt-4 flex items-center justify-between">
             <span id="req-count" className={`text-xs ${text.length > MAX ? "font-semibold text-bad" : "text-muted"}`}>{text.length} / {MAX}</span>
-            <button onClick={review} disabled={loading} className={primary}>
+            <button onClick={() => review()} disabled={loading} className={`${primary} gap-2`}>
+              {loading && <Icon name="loader" className="size-4 animate-spin" />}
               {loading ? "Reading the request..." : stale ? "Review again" : "Review request"}
             </button>
           </div>
         </section>
 
         {/* Result */}
-        <section aria-labelledby="res-h" aria-busy={loading} className="flex flex-col rounded-lg border border-line bg-surface p-5">
+        <section aria-labelledby="res-h" aria-busy={loading} className="flex flex-col rounded-xl border border-line bg-surface p-5 shadow-sm">
           {!result ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-muted">
-              <h2 id="res-h" className="text-lg font-semibold text-ink">Your checked brief appears here</h2>
-              <p className="max-w-sm text-sm">Paste a client message, or pick one from Try a sample, then select Review request. Each item is marked Confirmed, Unclear or Missing, with the client&apos;s own words as evidence.</p>
+            <div className="flex flex-1 flex-col justify-center gap-6 py-4">
+              <div>
+                <h2 id="res-h" className="text-balance text-xl font-bold">Turn a vague client message into a brief you can quote from</h2>
+                <p className="mt-1.5 text-sm text-muted">Every item comes with the client&apos;s own words as evidence. Nothing is guessed or filled in for them.</p>
+              </div>
+              <ol className="space-y-4">
+                {STEPS.map(([title, body], n) => (
+                  <li key={title} className="flex gap-3">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-bold text-primary ring-1 ring-line">{n + 1}</span>
+                    <div>
+                      <p className="text-sm font-semibold">{title}</p>
+                      <p className="text-sm text-muted">{body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <button onClick={tryVague} disabled={loading} className={`${secondary} self-start`}>See an example: the &quot;Very vague&quot; sample</button>
             </div>
           ) : (
             <>
-              <h2 id="res-h" className={`text-xl font-bold ${result.clarityScore < 40 ? "text-bad" : result.clarityScore < 75 ? "text-warn" : "text-ok"}`}>
-                Clarity {result.clarityScore}/100: {result.brief.clarityBand.toLowerCase()}
-              </h2>
-              <div className="mt-2 h-2 rounded-full bg-line" role="meter" aria-label="Clarity score" aria-valuenow={result.clarityScore} aria-valuemin={0} aria-valuemax={100}>
-                <div className={`h-2 rounded-full ${result.clarityScore < 40 ? "bg-bad" : result.clarityScore < 75 ? "bg-warn" : "bg-ok"}`} style={{ width: `${result.clarityScore}%` }} />
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">Clarity score</p>
+                  <h2 id="res-h" className="mt-1 flex items-baseline gap-1">
+                    <span className={`text-4xl font-extrabold tabular-nums ${t!.text}`}>{result.clarityScore}</span>
+                    <span className="text-sm font-semibold text-muted">/ 100</span>
+                    <span className="sr-only">: {result.brief.clarityBand}</span>
+                  </h2>
+                </div>
+                <span className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${t!.text} ${t!.bg}`} aria-hidden="true">{result.brief.clarityBand}</span>
               </div>
+              <div className="mt-3 h-2 rounded-full bg-line" role="meter" aria-label="Clarity score" aria-valuenow={result.clarityScore} aria-valuemin={0} aria-valuemax={100}>
+                <div className={`h-2 rounded-full ${t!.bar}`} style={{ width: `${Math.max(result.clarityScore, 2)}%` }} />
+              </div>
+              <ul className="mt-3 grid grid-cols-3 gap-2" aria-label="Items by status">
+                {(["confirmed", "unclear", "missing"] as Label[]).map((l) => (
+                  <li key={l} className="rounded-lg border border-line px-3 py-2">
+                    <span className={`flex items-center gap-1 text-xs font-semibold ${LABEL[l].text}`}><Icon name={LABEL[l].icon} />{LABEL[l].word}</span>
+                    <span className="text-xl font-bold tabular-nums">{counts![l]}</span>
+                  </li>
+                ))}
+              </ul>
               {stale && <p className="mt-2 text-xs text-muted">The request has changed since this review. Select Review again to update it.</p>}
 
               <div
                 role="tablist"
                 aria-label="Result views"
-                className="mt-4 flex gap-4 overflow-x-auto border-b border-line"
+                className="mt-4 flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line"
                 onKeyDown={(e) => {
                   // WAI-ARIA tabs: arrow keys move between tabs
                   const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -333,12 +390,17 @@ export default function Home() {
                     return (
                       <article key={i.id} className="flex items-start gap-3 rounded-lg border border-line p-3">
                         <span className={`w-1 shrink-0 self-stretch rounded-full ${LABEL[i.label].bar}`} aria-hidden="true" />
+                        <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:gap-3">
                         <Badge label={i.label} />
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold">
                             {row?.title ?? i.field}: {i.label === "missing" ? "To be confirmed" : `"${i.quote}"`}
                           </h3>
                           <p className="text-sm text-muted">{i.reason}</p>
+                          {i.needsReview && (
+                            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-warn"><Icon name="alert" /> Check this quote against the request before sending</p>
+                          )}
+                        </div>
                         </div>
                       </article>
                     );
@@ -346,6 +408,7 @@ export default function Home() {
 
                 {tab === "brief" && (
                   <>
+                    <h3 className="text-sm font-bold">{result.brief.title}</h3>
                     <p className="rounded-lg bg-banner px-3 py-2 text-sm font-medium">Built only from Confirmed items. Nothing is filled in on the client&apos;s behalf.</p>
                     <dl>
                       {result.checklist.map((c) => (
@@ -385,11 +448,16 @@ export default function Home() {
 
                 {tab === "questions" && (
                   <>
-                    <p className="text-sm text-muted">{result.questions.length} questions, most important first. Copy and send as one message.</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-muted">{result.questions.length} questions, most important first. Send them as one message.</p>
+                      {result.questions.length > 0 && (
+                        <button onClick={() => copy(questionsText(result), "Questions copied")} className={`${secondary} gap-2`}><Icon name="copy" className="size-4" />Copy questions</button>
+                      )}
+                    </div>
                     <ol className="space-y-2">
                       {result.questions.map((q, n) => (
                         <li key={q.field} className="flex gap-3 rounded-lg border border-line p-3">
-                          <span className="text-sm font-bold text-primary">{n + 1}</span>
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{n + 1}</span>
                           <div>
                             <p className="text-sm font-medium">{q.question}</p>
                             <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">{q.impact}</span>
