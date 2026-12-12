@@ -2,7 +2,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // The API allows 10 reviews a minute per client; give each test its own address so the suite never hits it.
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -70,6 +72,21 @@ test("a refresh keeps the review", async ({ page }) => {
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+});
+
+test("the sample menu opens above the sticky score bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 }); // tablet: sticky bar and header menu both show, and overlap
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByTestId("mobile-sticky-clarity")).toBeVisible();
+  await page.getByTestId("sample-selector-button").click();
+  for (const option of await page.locator('[data-testid^="sample-option-"]').all()) {
+    const box = (await option.boundingBox())!;
+    const onTop = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid^="sample-option-"]')?.getAttribute("data-testid") ?? null,
+      [box.x + box.width / 2, box.y + box.height - 4], // near the bottom edge, where the bar would cover it
+    );
+    expect(onTop).toBe(await option.getAttribute("data-testid"));
+  }
 });
 
 // WCAG A/AA rules from axe-core, the engine behind Lighthouse's accessibility score.

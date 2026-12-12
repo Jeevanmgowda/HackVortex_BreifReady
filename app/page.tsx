@@ -705,7 +705,7 @@ export default function Home() {
         {announcement}
       </div>
 
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur sm:px-8">
+      <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur sm:px-8">
         <div className="flex items-center gap-4">
           <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG, no optimisation needed */}
