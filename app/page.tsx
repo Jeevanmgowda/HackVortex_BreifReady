@@ -171,10 +171,10 @@ const PLAN = [
   "Copy or download as Markdown",
   "Nothing you paste is stored on a server",
 ];
-const tone = (n: number) =>
-  n < 40
+const tone = (band: ReviewResponse["brief"]["clarityBand"]) =>
+  band === "Not ready to quote"
     ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" }
-    : n < 80
+    : band === "Needs answers"
       ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" }
       : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" };
 
@@ -610,7 +610,7 @@ export default function Home() {
       ORDER.map((l) => [l, result.items.filter((i) => i.label === l).length]),
     ) as Record<Label, number>)
     : null;
-  const t = result ? tone(result.clarityScore) : null;
+  const t = result ? tone(result.brief.clarityBand) : null;
   const items = result
     ? [...result.items].sort(
       (a, b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label),
