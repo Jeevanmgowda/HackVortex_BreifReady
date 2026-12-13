@@ -33,19 +33,19 @@ describe("Upstash checkRateLimit(identifier)", () => {
     else process.env.UPSTASH_REDIS_REST_TOKEN = savedToken;
   });
 
-  it("bypasses gracefully when Upstash env vars are missing", async () => {
+  it("falls back to the in-memory limit when Upstash env vars are missing", async () => {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
     vi.stubEnv("KV_REST_API_URL", "");
     vi.stubEnv("KV_REST_API_TOKEN", "");
 
-    const res = await checkRateLimit("203.0.113.1");
-    expect(res).toEqual({
-      allowed: true,
-      remaining: 10,
-      resetAt: null,
-      bypassed: true,
-    });
+    for (let i = 0; i < 10; i++) {
+      expect(await checkRateLimit("203.0.113.1")).toMatchObject({ allowed: true, bypassed: true });
+    }
+    const refused = await checkRateLimit("203.0.113.1");
+    expect(refused).toMatchObject({ allowed: false, remaining: 0, bypassed: true });
+    expect(refused.resetAt).toBeGreaterThan(Date.now());
+    expect(await checkRateLimit("203.0.113.99")).toMatchObject({ allowed: true }); // other clients unaffected
     expect(mockLimit).not.toHaveBeenCalled();
   });
 
