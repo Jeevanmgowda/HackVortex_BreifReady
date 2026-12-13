@@ -126,7 +126,12 @@ async function checkUpstashRateLimit(identifier: string): Promise<RateLimitResul
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
   if (!url || !token) {
-    return bypassResult();
+    // No Redis configured: still limit, per instance, rather than let everything through.
+    const now = Date.now();
+    const wait = memoryLimit(identifier, now);
+    return wait === null
+      ? { allowed: true, remaining: LIMIT - (hits.get(identifier)?.length ?? 0), resetAt: null, bypassed: true }
+      : { allowed: false, remaining: 0, resetAt: now + wait * 1000, bypassed: true };
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -160,7 +165,8 @@ async function checkUpstashRateLimit(identifier: string): Promise<RateLimitResul
 
 /**
  * Server side:
- * - When called with a `string` identifier, uses Upstash Redis sliding window (10 / 60s) and fails open.
+ * - When called with a `string` identifier, uses Upstash Redis sliding window (10 / 60s) and fails open;
+ *   without Upstash keys it uses the in-memory window instead.
  * - When called with a `Request`, uses the in-memory sliding window and returns Retry-After seconds or null.
  */
 export function checkRateLimit(request: Request, now?: number): number | null;
@@ -173,6 +179,11 @@ export function checkRateLimit(
     return checkUpstashRateLimit(input);
   }
   const ip = input.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  return memoryLimit(ip, now);
+}
+
+/** In-memory sliding window per instance: null when allowed, otherwise the seconds to wait. */
+function memoryLimit(ip: string, now: number): number | null {
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
   if (recent.length >= LIMIT) {
     hits.set(ip, recent);

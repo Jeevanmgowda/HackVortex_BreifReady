@@ -40,7 +40,7 @@ describe("POST /api/review & GET /api/briefs/[id] integration", () => {
 
     const res = await reviewPost(req);
     expect(res.status).toBe(200);
-    expect(res.headers.get("X-RateLimit-Remaining")).toBe("10");
+    expect(res.headers.get("X-RateLimit-Remaining")).toBe("9"); // counted in memory without Redis;
 
     const json = await res.json();
     expect(json.modeUsed).toBe("rules");
