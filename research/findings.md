@@ -20,7 +20,7 @@
 | Features | 12 | 3 | 2 | 29% |
 
 - **13 of 17** posts clearly stated 5 or fewer of the 10 fields.
-- Scored with BriefReady's Clarity weights, the posts ranged from **0 to 80**, median **36/100**. Even the clearest post left something to ask.
+- Scored with BriefReady's Clarity weights (the earlier rule, where Unclear earned nothing), the posts ranged from **0 to 80**, median **36/100**. Even the clearest post left something to ask.
 - Clients describe *what* to build fairly well (pages, features) but almost never *how the work will run*: who supplies content, what it should look like, when it's due and when it counts as done.
 - Vague words were everywhere: "clean", "modern", "professional" and "user-friendly" appeared again and again.
 

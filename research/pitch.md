@@ -13,7 +13,7 @@ We read 17 real website job posts on Freelancer. 16 of them never said who suppl
 
 ## 0:50-2:10 Live demo
 1. Paste "Build a modern website quickly." Click **Review request**.
-2. Point at the score: "Clarity 0 out of 100: not ready to quote." *(Gemini also marks "build a website" Unclear, so it shows 0; if the AI is down the rules show 10. Say the number on screen.)*
+2. Point at the score: "Clarity [the number on screen] out of 100: not ready to quote." *(Gemini also marks "build a website" Unclear, so it scores lower than the rules' 21. Say the number on screen.)*
 3. Hover **"modern"**: "It's Unclear, and here's the client's exact word, highlighted."
 4. Point at the Missing items: "Pages, budget, deadline: never mentioned, so the brief says *To be confirmed*. We never fill a gap on the client's behalf."
 5. Open **Questions**: "Five to eight questions, most important first, ready to send."

@@ -37,7 +37,7 @@ flowchart TD
   Q --> W["2. Vague-word check (lib/verify/vague.ts)<br/>Confirmed quote matches 29-term lexicon?<br/>Match -> demote to unclear"]
   W --> C["3. Checklist merge (lib/verify/checklist.ts)<br/>Any of 10 fields missing -> inject as missing"]
   C --> B["Brief (lib/brief/assemble.ts)<br/>Confirmed items only; rest go to To be confirmed"]
-  C --> S["Clarity Score 0-100 (lib/brief/clarity.ts)<br/>Sum of weights for confirmed fields only"]
+  C --> S["Clarity Score 0-100 (lib/brief/clarity.ts)<br/>Full weight for confirmed fields, half for unclear"]
   C --> QS["0-8 Questions (lib/brief/assemble.ts)<br/>Ranked by impactWeight x fieldWeight x labelBoost"]
   B & S & QS --> RR["Zod ReviewResponse.parse<br/>lib/review.ts & lib/schema.ts"]
 ```
@@ -126,7 +126,7 @@ The codebase separates the browser interface, API route handlers, pure verificat
 | PII redaction | Server masks emails (`[REDACTED_EMAIL]`) and phones (`[REDACTED_PHONE]`) before LLM call; quotes verified against original text | `app/api/review/route.ts:40-48`, `lib/redact.ts:25-39` |
 | Checklist fields | `10` fixed fields (`scope`, `pages`, `features`, `content_owner`, `design_refs`, `deadline`, `budget`, `hosting`, `done_criteria`, `revisions`), weights sum to `100`; omitted fields become `missing` | `data/checklist.website.json`, `lib/verify/checklist.ts` |
 | Project types | Two checklists with the same 10 field ids: **website** and **software / web app** (Product goal, Screens and modules, Features and integrations, Data and content, Users and design, Deadline, Budget, Infrastructure, Acceptance criteria, Support and maintenance). `detectProjectType` picks software when software words (app, platform, dashboard, API, AI, computer vision…) clearly outnumber website words; the user can switch type, which re-runs the review with `projectType` set. The type sets titles, weights, default questions and the AI prompt's field descriptions, and is saved with the review (`projectType`, default `website` for older drafts) | `data/checklist.software.json`, `lib/verify/checklist.ts` (`checklistFor`, `detectProjectType`), `lib/llm/prompt.ts` |
-| Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear`/`missing` = `0`; bands: `>= 80` Ready, `40–79` Needs answers, `< 40` Not ready | `lib/brief/clarity.ts:4-39` |
+| Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear` = half weight, `missing` = `0`, rounded; bands: `>= 80` Ready, `40–79` Needs answers, `< 40` Not ready | `lib/brief/clarity.ts:4-39` |
 | Follow-up questions | `0` to `8` questions (`.slice(0, 8)`), at most 1 per non-confirmed field, ranked by `impactWeight * fieldWeight * labelBoost` (`scope`/`cost`=3, `timeline`=2; `missing`=1.0, `unclear`=0.8) | `lib/brief/assemble.ts:16-20,89-118` |
 | Output contract | Final `ReviewResponse` validated via `ReviewResponse.parse(...)` (Zod) | `lib/review.ts:36`, `lib/schema.ts:93-100` |
 | Persistence | Browser `localStorage` draft (`"briefready-draft"`); nothing persisted on server | `app/page.tsx:12,123-143`, `app/api/review/route.ts:59,69` |

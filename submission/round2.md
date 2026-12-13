@@ -24,7 +24,7 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 | 10-field checklist merge (anything skipped becomes Missing) | Done | |
 | Website and software / web app checklists | Done | Detected from the request's wording, shown as "Checked as", and switchable. The software checklist asks about screens and modules, integrations, data, infrastructure and acceptance criteria instead of website pages and hosting (`data/checklist.software.json`) |
 | Draft brief built only from Confirmed items | Done | Everything else reads *To be confirmed*, with the client's vague words shown as a note |
-| Clarity Score 0-100 (sum of confirmed field weights) | Done | With the rules, the Very vague sample scores 10/100, as in the Round 1 worked example; Gemini is stricter and scores it 0 |
+| Clarity Score 0-100 (full weight for Confirmed fields, half for Unclear) | Done | Unclear earns half credit because the client said something that only needs pinning down. With the rules, the Very vague sample scores 21/100 (10 under the Round 1 confirmed-only rule); Gemini is stricter and scores it lower |
 | Ranked questions tagged Scope / Cost / Timeline | Done | Up to 8, highest-weight field first; vague items quote the client's word back. Move a question up or down, edit its wording, and copy in a Friendly or Formal tone (the tone changes the opening and closing lines only) |
 | Side-by-side view with evidence highlights | Done | Confirmed quotes in green, Unclear in amber; stacks on mobile |
 | Inline edit, Accept / Edit for flagged items | Done | Edit, Accept, change the label, add or delete an item; the score, brief, checklist and questions update at once |

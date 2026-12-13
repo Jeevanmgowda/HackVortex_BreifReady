@@ -3,7 +3,7 @@ import { checklistFor } from "../verify/checklist";
 
 const LABEL_CREDIT: Record<Label, number> = {
   confirmed: 1.0,
-  unclear: 0,
+  unclear: 0.5, // half credit: the client said something, it just needs pinning down
   missing: 0,
 };
 

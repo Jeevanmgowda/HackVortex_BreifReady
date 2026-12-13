@@ -74,7 +74,7 @@ describe("lib/rules/extractor.ts", () => {
     const r = reviewRules("Hello, we are starting a fitness coaching business and want a professional website like the big gyms have. It should look premium and work well on mobile. Clients should be able to book sessions and maybe pay online. We will share details later. Need it ASAP, cost should be reasonable.");
     const by = (f: string) => r.items.find((i) => i.field === f)?.label;
     expect([by("features"), by("content_owner"), by("budget")]).toEqual(["unclear", "unclear", "unclear"]);
-    expect(r.clarityScore).toBeLessThan(32);
+    expect(r.brief.clarityBand).toBe("Not ready to quote");
   });
 });
 
