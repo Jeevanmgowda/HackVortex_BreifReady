@@ -24,13 +24,13 @@ Signed: Jeevan ________ Megharaj ________ Date ________
 
 | Check | Evidence | Status |
 |---|---|---|
-| Unit tests pass | `npm run test:coverage`: 67 passed in 13 files | Met |
+| Unit tests pass | `npm run test:coverage`: 91 passed in 18 files | Met |
 | Rules accuracy ≥ 85% on the test set | `npm run eval`: 117/120 (97.5%) | Met |
 | Rules missing-decision recall ≥ 90% | `npm run eval`: 74/74 (100%) | Met |
 | AI-path accuracy ≥ 85% | `npm run eval:hybrid` on the live site: 114/120 (95.0%), 12/12 answered by the AI | Met |
 | AI-path recall ≥ 90% | 73/74 (98.6%) | Met |
 | No invented quotes shown as Confirmed | 0 on both paths | Met |
-| AI response time p90 < 8 s | Median 2.8 s, p90 3.1 s, slowest 3.3 s | Met |
+| AI response time p90 < 8 s | Median 3.0 s, p90 3.6 s, slowest 3.7 s (run of 13 Dec, commit `a4cca17`) | Met |
 | Prompt changes logged with results | `eval/prompt-experiments.md` (v1 not measured, v2 and v3 measured) | Met |
 | Test set is 30+ real requests labelled by two people | Today: 12 synthetic requests labelled by the team | **Open** |
 

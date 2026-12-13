@@ -10,7 +10,7 @@ const sha = (() => { try { return execSync("git rev-parse --short HEAD").toStrin
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let ok = 0, total = 0, gaps = 0, flagged = 0, invented = 0, ai = 0;
-const times = [], misses = [];
+const times = [], misses = [], scores = [];
 for (const [n, req] of corpus.entries()) {
   if (n) await sleep(7000);
   const t0 = performance.now();
@@ -19,6 +19,7 @@ for (const [n, req] of corpus.entries()) {
   if (!res.ok) throw new Error(`${req.id}: HTTP ${res.status}`);
   const r = await res.json();
   if (r.modeUsed === "hybrid") ai++;
+  scores.push(`| ${req.id} | ${r.clarityScore} | ${r.brief.clarityBand} |`);
   for (const it of r.items) if (it.label === "confirmed" && it.quote && !req.text.includes(it.quote)) invented++;
   for (const [field, want] of Object.entries(req.labels)) {
     const got = r.items.find((i) => i.field === field)?.label;
@@ -43,6 +44,12 @@ Self-check only: the same team wrote the requests and the labels, and the AI may
 | Missing-decision recall | ${f(flagged, gaps)} | ≥ 90% |
 | Invented quotes shown as Confirmed | ${invented} | 0 |
 | Response time, median / p90 / slowest | ${pct(50)} ms / ${pct(90)} ms / ${Math.round(sorted.at(-1))} ms | p90 < 8,000 ms |
+
+Clarity Score per request (Confirmed full weight, Unclear half):
+
+| Request | Score | Band |
+|---|---|---|
+${scores.join("\n")}
 
 Label mismatches:
 ${misses.map((m) => `- ${m}`).join("\n") || "- none"}
