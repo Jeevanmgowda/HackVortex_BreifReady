@@ -27,6 +27,17 @@ describe("lib/brief/clarity.ts", () => {
     expect(getClarityBand(80)).toBe("Ready to quote");
     expect(getClarityBand(100)).toBe("Ready to quote");
   });
+
+  it("keeps a high score at Needs answers while any item is still unclear", () => {
+    expect(getClarityBand(89, true)).toBe("Needs answers");
+    expect(getClarityBand(39, true)).toBe("Not ready to quote");
+    const items: Item[] = MOCK_REVIEW_RESPONSE.items.map((i) => ({ ...i, label: "confirmed" }));
+    expect(derive(items).brief.clarityBand).toBe("Ready to quote");
+    items[0] = { ...items[0], label: "unclear" };
+    const r = derive(items);
+    expect(r.clarityScore).toBeGreaterThanOrEqual(80);
+    expect(r.brief.clarityBand).toBe("Needs answers");
+  });
 });
 
 describe("lib/brief/assemble.ts", () => {

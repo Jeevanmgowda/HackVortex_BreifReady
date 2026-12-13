@@ -24,7 +24,7 @@ Signed: Jeevan ________ Megharaj ________ Date ________
 
 | Check | Evidence | Status |
 |---|---|---|
-| Unit tests pass | `npm run test:coverage`: 91 passed in 18 files | Met |
+| Unit tests pass | `npm run test:coverage`: 92 passed in 18 files | Met |
 | Rules accuracy ≥ 85% on the test set | `npm run eval`: 117/120 (97.5%) | Met |
 | Rules missing-decision recall ≥ 90% | `npm run eval`: 74/74 (100%) | Met |
 | AI-path accuracy ≥ 85% | `npm run eval:hybrid` on the live site: 114/120 (95.0%), 12/12 answered by the AI | Met |

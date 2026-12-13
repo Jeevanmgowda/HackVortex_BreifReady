@@ -48,7 +48,7 @@ export function assembleBrief(items: Item[], clarityScore: number, type: Project
 
   return {
     title: "Project brief (draft for review)",
-    clarityBand: getClarityBand(clarityScore),
+    clarityBand: getClarityBand(clarityScore, items.some((i) => i.label === "unclear" && byField[i.field])),
     confirmed,
     toBeConfirmed,
   };

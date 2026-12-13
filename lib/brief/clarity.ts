@@ -33,8 +33,9 @@ export function computeClarityScore(items: Item[], type: ProjectType = "website"
   return Math.max(0, Math.min(100, Math.round(total)));
 }
 
-export function getClarityBand(score: number): ClarityBand {
-  if (score >= 80) return "Ready to quote";
+/** "Ready to quote" also needs every item settled: any Unclear item caps the band at "Needs answers". */
+export function getClarityBand(score: number, hasUnclear = false): ClarityBand {
+  if (score >= 80 && !hasUnclear) return "Ready to quote";
   if (score >= 40) return "Needs answers";
   return "Not ready to quote";
 }

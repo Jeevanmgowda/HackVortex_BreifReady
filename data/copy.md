@@ -42,8 +42,8 @@ Labels always show icon + word as well as the colour.
 ## Result
 - Clarity labels:
   - 0-39: `Clarity {n}/100: not ready to quote`
-  - 40-79: `Clarity {n}/100: needs a few answers`
-  - 80-100: `Clarity {n}/100: ready to quote`
+  - 40-79, or 80-100 with any Unclear item: `Clarity {n}/100: needs a few answers`
+  - 80-100 with no Unclear item: `Clarity {n}/100: ready to quote`
 - Label badges: `Confirmed`, `Unclear`, `Missing`
 - Missing value in brief: `To be confirmed`
 - Tabs: `Items`, `Brief`, `Checklist`, `Questions`
