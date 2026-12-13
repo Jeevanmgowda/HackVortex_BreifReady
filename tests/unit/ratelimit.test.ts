@@ -26,6 +26,7 @@ describe("Upstash checkRateLimit(identifier)", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (savedUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
     else process.env.UPSTASH_REDIS_REST_URL = savedUrl;
     if (savedToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -35,6 +36,8 @@ describe("Upstash checkRateLimit(identifier)", () => {
   it("bypasses gracefully when Upstash env vars are missing", async () => {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    vi.stubEnv("KV_REST_API_URL", "");
+    vi.stubEnv("KV_REST_API_TOKEN", "");
 
     const res = await checkRateLimit("203.0.113.1");
     expect(res).toEqual({
@@ -62,6 +65,17 @@ describe("Upstash checkRateLimit(identifier)", () => {
       resetAt: 1_700_000_000_000,
       bypassed: false,
     });
+  });
+
+  it("uses Vercel's KV_REST_API_* names when the UPSTASH_* ones are missing", async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    vi.stubEnv("KV_REST_API_URL", "https://redis.example.com");
+    vi.stubEnv("KV_REST_API_TOKEN", "test-token");
+    mockLimit.mockResolvedValueOnce({ success: false, remaining: 0, reset: 1_700_000_060_000 });
+
+    const res = await checkRateLimit("203.0.113.5");
+    expect(res).toMatchObject({ allowed: false, bypassed: false });
   });
 
   it("returns allowed=false when Upstash rate limit is exceeded", async () => {
