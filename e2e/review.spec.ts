@@ -17,7 +17,7 @@ test("Very vague sample: score, labels and questions", async ({ page }) => {
   await expect(page.getByText("Not ready to quote").filter({ visible: true }).first()).toBeVisible();
   await expect(
     page.getByTestId("mobile-sticky-clarity").or(page.getByTestId("clarity-score-text")).filter({ visible: true }).first(),
-  ).toContainText("10");
+  ).toContainText("21");
   // The confirmed quote is highlighted in the request.
   await expect(page.getByTestId("evidence-text").locator("mark").first()).toBeVisible();
   // Missing fields say so, and nothing is filled in for the client.

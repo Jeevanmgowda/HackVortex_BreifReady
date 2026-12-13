@@ -6,9 +6,9 @@ import { finalize, reviewRules } from "./review";
 const vague = samples.samples.find((s) => s.id === "sample_vague")!.text;
 
 describe("review pipeline (rules mode)", () => {
-  it("matches the Round 1 worked example: only the deliverable is confirmed, 10/100", () => {
+  it("scores the Round 1 worked example: deliverable confirmed, two vague items at half credit, 21/100", () => {
     const r = reviewRules(vague);
-    expect(r.clarityScore).toBe(10);
+    expect(r.clarityScore).toBe(21); // scope 10 + half of design_refs 8 + half of deadline 14
     const by = Object.fromEntries(r.items.map((i) => [i.field, i]));
     expect(by.scope.label).toBe("confirmed");
     expect(by.deadline).toMatchObject({ label: "unclear", quote: "quickly" });

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "projectType": "software",
-  "clarityRule": "clarityScore = sum of weight for every field labelled confirmed. Unclear and missing add 0. Weights sum to 100. Same 10 field ids as the website checklist, with software meanings.",
+  "clarityRule": "clarityScore = sum of the full weight of every field labelled confirmed plus half the weight of every field labelled unclear, rounded. Missing adds 0. Weights sum to 100. Same 10 field ids as the website checklist, with software meanings.",
   "fields": [
     {
       "field": "scope",
