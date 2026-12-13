@@ -70,6 +70,18 @@ https://github.com/Jeevanmgowda/HackVortex_BreifReady
 2. **A real, measured benchmark, with the extractor tuned against it.** Collect 50+ real requests (job posts plus requests shared with permission), label each twice, and publish label accuracy, missing-field recall and zero invented quotes. Then tune the prompts, rules and vague-word list against it, with special attention to casual and Indian-English requests.
 3. **More project types, measured.** Websites and software / web apps are live, detected from keywords. Round 3 adds branding and content projects, replaces keyword detection with a measured classifier, and adds real software requests to the test set so the software checklist has its own accuracy numbers.
 
+## Team
+Team details must match our Round 1 submission (rule 19). Each member fills in their own role and part, in their own words, and files their own entry for this round (rules 17 and 18).
+
+| Member | Role | Part they built |
+|---|---|---|
+| Jeevan M | Team lead, UI/UX design and research | See section 7 |
+| Manish | [role] | [part they built] |
+| Shrikrishna Hegde | [role] | [part they built] |
+| Thejas Bhat | [role] | [part they built] |
+| Megharaj | [role] | [part they built] |
+| Hunain Baig M | [role] | [part they built] |
+
 ## 7. My role and the part I built
 *These two lines print on your certificate.*
 - Role: Team lead, UI/UX design and research.
