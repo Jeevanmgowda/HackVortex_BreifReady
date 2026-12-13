@@ -28,6 +28,15 @@ const config = [
       ] }],
     },
   },
+  {
+    // Shared with the page, so they ship to the browser: keep server-only code out.
+    files: ["lib/rateLimit.ts", "lib/mergeClient.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [
+        { group: ["@upstash/*", "@/lib/sharedRateLimit", "./sharedRateLimit"], message: "Imported by the page, so it ships to the browser; put Redis code in lib/sharedRateLimit.ts." },
+      ] }],
+    },
+  },
 ];
 
 export default config;

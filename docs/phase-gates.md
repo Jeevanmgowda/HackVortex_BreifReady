@@ -58,7 +58,7 @@ Signed: Jeevan ________ Megharaj ________ Date ________
 | Lint and typecheck clean | `npm run lint`, `npm run typecheck`: no errors | Met |
 | Line coverage of `lib/` ≥ 90% | 95.88% lines, 87.88% branches, 98.11% functions; CI fails below 90% lines | Met |
 | No secrets in tracked files or git history | CI secret scan, plus a manual scan of all history: 0 hits | Met |
-| No API key in the browser bundle | CI check on `.next/static`: 0 keys or tokens. The Upstash library itself is in the bundle (it reads no secret in the browser) | Met |
+| No API key in the browser bundle | CI check on `.next/static`: 0 keys or tokens, and no Upstash code; ESLint stops files the page imports from importing Redis code | Met |
 | AI client kept out of shared logic and the page | ESLint boundary rules; a probe import fails lint | Met |
 | Rate limiting | 10 requests a minute per IP on both API routes, shared through Upstash Redis with a per-instance fallback when the keys are missing (`tests/unit/rate-limit.test.ts`, `tests/unit/ratelimit.test.ts`, `tests/unit/shared-rate-limit.test.ts`). Live test on 13 Dec: refused with 429 after about 10 requests in a minute | Met |
 | `main` protected | Pull request required; checks `check` and `e2e` required; no force push or deletion | Met |

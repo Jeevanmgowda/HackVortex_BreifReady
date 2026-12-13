@@ -1,5 +1,3 @@
-import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
 import { reviewRules } from "@/lib/review";
 import type { ProjectType, ReviewResponse } from "@/lib/schema";
 
@@ -108,82 +106,17 @@ const WINDOW_MS = 60_000;
 const LIMIT = 10;
 const hits = new Map<string, number[]>();
 
-export interface RateLimitResult {
-  allowed: boolean;
-  remaining: number;
-  resetAt: number | null;
-  bypassed: boolean;
-}
-
-const UPSTASH_TIMEOUT_MS = 2_000;
-
-function bypassResult(): RateLimitResult {
-  return { allowed: true, remaining: 10, resetAt: null, bypassed: true };
-}
-
-async function checkUpstashRateLimit(identifier: string): Promise<RateLimitResult> {
-  // Vercel's Upstash integration names them KV_REST_API_*.
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (!url || !token) {
-    // No Redis configured: still limit, per instance, rather than let everything through.
-    const now = Date.now();
-    const wait = memoryLimit(identifier, now);
-    return wait === null
-      ? { allowed: true, remaining: LIMIT - (hits.get(identifier)?.length ?? 0), resetAt: null, bypassed: true }
-      : { allowed: false, remaining: 0, resetAt: now + wait * 1000, bypassed: true };
-  }
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const ratelimit = new Ratelimit({
-      redis: new Redis({ url, token }),
-      limiter: Ratelimit.slidingWindow(10, "60 s"),
-      prefix: "briefready:review",
-    });
-
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("upstash_timeout")), UPSTASH_TIMEOUT_MS);
-    });
-
-    const res = await Promise.race([ratelimit.limit(identifier), timeoutPromise]);
-    return {
-      allowed: res.success,
-      remaining: res.remaining,
-      resetAt: res.reset,
-      bypassed: false,
-    };
-  } catch (err) {
-    console.warn("Rate limit check failed open", {
-      message: err instanceof Error ? err.message : "unknown_error",
-    });
-    return bypassResult();
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-/**
- * Server side:
- * - When called with a `string` identifier, uses Upstash Redis sliding window (10 / 60s) and fails open;
- *   without Upstash keys it uses the in-memory window instead.
- * - When called with a `Request`, uses the in-memory sliding window and returns Retry-After seconds or null.
- */
-export function checkRateLimit(request: Request, now?: number): number | null;
-export function checkRateLimit(identifier: string): Promise<RateLimitResult>;
-export function checkRateLimit(
-  input: string | Request,
-  now = Date.now(),
-): Promise<RateLimitResult> | number | null {
-  if (typeof input === "string") {
-    return checkUpstashRateLimit(input);
-  }
-  const ip = input.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+/** Server side, in-memory sliding window per instance: Retry-After seconds, or null when allowed. */
+export function checkRateLimit(request: Request, now = Date.now()): number | null {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
   return memoryLimit(ip, now);
 }
 
+/** Requests left for this IP in the in-memory window. */
+export const memoryRemaining = (ip: string) => LIMIT - (hits.get(ip)?.length ?? 0);
+
 /** In-memory sliding window per instance: null when allowed, otherwise the seconds to wait. */
-function memoryLimit(ip: string, now: number): number | null {
+export function memoryLimit(ip: string, now: number): number | null {
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
   if (recent.length >= LIMIT) {
     hits.set(ip, recent);
