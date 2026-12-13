@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { extractWithLLM } from "@/lib/llm/client";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkReviewRateLimit } from "@/lib/sharedRateLimit";
 import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { ReviewRequest, type Field } from "@/lib/schema";
@@ -23,7 +23,7 @@ function extractClientIp(request: Request): string {
 export async function POST(request: Request) {
   try {
     const ip = extractClientIp(request);
-    const rateLimit = await checkRateLimit(ip);
+    const rateLimit = await checkReviewRateLimit(ip);
     if (!rateLimit.allowed) {
       const retryAfterSeconds = rateLimit.resetAt
         ? Math.max(1, Math.ceil((rateLimit.resetAt - Date.now()) / 1000))

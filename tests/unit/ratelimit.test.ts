@@ -15,7 +15,7 @@ vi.mock("@upstash/redis", () => {
   return { Redis: MockRedis };
 });
 
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkReviewRateLimit as checkRateLimit } from "@/lib/sharedRateLimit";
 
 describe("Upstash checkRateLimit(identifier)", () => {
   const savedUrl = process.env.UPSTASH_REDIS_REST_URL;

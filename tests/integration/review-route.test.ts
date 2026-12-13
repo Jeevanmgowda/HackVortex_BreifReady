@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as briefGet } from "@/app/api/briefs/[id]/route";
 import { POST as reviewPost } from "@/app/api/review/route";
-import * as rateLimitMod from "@/lib/rateLimit";
+import * as rateLimitMod from "@/lib/sharedRateLimit";
 import * as supabaseMod from "@/lib/supabase/server";
 
 describe("POST /api/review & GET /api/briefs/[id] integration", () => {
@@ -49,7 +49,7 @@ describe("POST /api/review & GET /api/briefs/[id] integration", () => {
 
   it("persists briefId and sets X-RateLimit-Remaining when Redis & Supabase succeed", async () => {
     const uuid = "44444444-4444-4444-4444-444444444444";
-    vi.spyOn(rateLimitMod, "checkRateLimit").mockResolvedValueOnce({
+    vi.spyOn(rateLimitMod, "checkReviewRateLimit").mockResolvedValueOnce({
       allowed: true,
       remaining: 7,
       resetAt: Date.now() + 30_000,
@@ -78,7 +78,7 @@ describe("POST /api/review & GET /api/briefs/[id] integration", () => {
   });
 
   it("returns 429 with X-RateLimit-Remaining: 0 and Retry-After when rate limited", async () => {
-    vi.spyOn(rateLimitMod, "checkRateLimit").mockResolvedValueOnce({
+    vi.spyOn(rateLimitMod, "checkReviewRateLimit").mockResolvedValueOnce({
       allowed: false,
       remaining: 0,
       resetAt: Date.now() + 45_000,

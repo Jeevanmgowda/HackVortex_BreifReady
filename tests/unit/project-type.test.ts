@@ -57,7 +57,8 @@ describe("project types", () => {
   });
 
   it("reads saved reviews from before project types as website reviews", () => {
-    const { projectType: _drop, ...old } = reviewRules("Need a website for my bakery by 20 May.");
+    const old: Partial<ReturnType<typeof reviewRules>> = reviewRules("Need a website for my bakery by 20 May.");
+    delete old.projectType;
     expect(ReviewResponse.parse(old).projectType).toBe("website");
   });
 });

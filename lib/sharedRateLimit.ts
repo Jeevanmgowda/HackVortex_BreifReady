@@ -1,6 +1,8 @@
 // Server only. One shared count across all serverless instances, via Upstash Redis's REST API.
 // Without Upstash keys, or if Redis fails, it falls back to the per-instance limit in lib/rateLimit.ts.
-import { checkRateLimit } from "./rateLimit";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
+import { checkRateLimit, memoryLimit, memoryRemaining } from "./rateLimit";
 
 const LIMIT = 10;
 const WINDOW_S = 60;
@@ -39,5 +41,64 @@ export async function limitRequest(request: Request, now = Date.now()): Promise<
   } catch {
     // Redis down or slow: keep serving, with the per-instance limit.
     return checkRateLimit(request, now);
+  }
+}
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetAt: number | null;
+  bypassed: boolean;
+}
+
+const UPSTASH_TIMEOUT_MS = 2_000;
+
+function bypassResult(): RateLimitResult {
+  return { allowed: true, remaining: 10, resetAt: null, bypassed: true };
+}
+
+/**
+ * /api/review: Upstash sliding window (10 / 60s), failing open on Redis errors;
+ * without Upstash keys it uses the in-memory window instead.
+ */
+export async function checkReviewRateLimit(identifier: string): Promise<RateLimitResult> {
+  // Vercel's Upstash integration names them KV_REST_API_*.
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  if (!url || !token) {
+    // No Redis configured: still limit, per instance, rather than let everything through.
+    const now = Date.now();
+    const wait = memoryLimit(identifier, now);
+    return wait === null
+      ? { allowed: true, remaining: memoryRemaining(identifier), resetAt: null, bypassed: true }
+      : { allowed: false, remaining: 0, resetAt: now + wait * 1000, bypassed: true };
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const ratelimit = new Ratelimit({
+      redis: new Redis({ url, token }),
+      limiter: Ratelimit.slidingWindow(10, "60 s"),
+      prefix: "briefready:review",
+    });
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("upstash_timeout")), UPSTASH_TIMEOUT_MS);
+    });
+
+    const res = await Promise.race([ratelimit.limit(identifier), timeoutPromise]);
+    return {
+      allowed: res.success,
+      remaining: res.remaining,
+      resetAt: res.reset,
+      bypassed: false,
+    };
+  } catch (err) {
+    console.warn("Rate limit check failed open", {
+      message: err instanceof Error ? err.message : "unknown_error",
+    });
+    return bypassResult();
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
