@@ -8,6 +8,13 @@ create table if not exists public.briefs (
   brief_json jsonb not null
 );
 
+-- Client links (Round 3). A brief is only stored when the builder creates a link and ticks the consent box.
+-- Each answer in `answers` is {field, question, answer, at}: the dated record of what the client said.
+-- Deleting a brief removes the row, so there is no deleted_at column.
+alter table public.briefs add column if not exists answers jsonb not null default '[]'::jsonb;
+alter table public.briefs add column if not exists approved_at timestamptz;
+alter table public.briefs add column if not exists expires_at timestamptz not null default now() + interval '14 days';
+
 -- Enable Row Level Security (RLS)
 alter table public.briefs enable row level security;
 

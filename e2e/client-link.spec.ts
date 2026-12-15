@@ -1,0 +1,58 @@
+// Round 3, improvement 1: review → create link → client answers → client approves → builder sees it.
+// The test server has no Supabase keys, so links live in the dev server's memory.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("a vague request becomes an approved brief through the client's link", async ({ page, context }, testInfo) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+
+  await page.getByTestId("try-example-button").click();
+  await page.getByRole("tab", { name: /Questions/ }).click();
+
+  const create = page.getByTestId("create-link");
+  await expect(create).toBeDisabled();
+  await page.getByTestId("link-consent").check();
+  await create.click();
+  const url = await page.getByTestId("client-link-url").inputValue();
+  expect(url).toMatch(/\/b\/[0-9a-f-]{36}$/);
+
+  // The client opens the link in their own tab.
+  const client = await context.newPage();
+  await client.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-client-${testInfo.testId}` });
+  await client.goto(url);
+  await expect(client.getByTestId("client-questions")).toBeVisible();
+  const axe = await new AxeBuilder({ page: client }).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+
+  const approve = client.getByTestId("approve-button");
+  await expect(approve).toBeDisabled();
+  // At most 8 questions show at once, so answering can take two rounds.
+  for (let round = 0; round < 3 && (await approve.isDisabled()); round++) {
+    const boxes = client.getByTestId("client-questions").locator("textarea");
+    for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).fill("Home, Services and Contact pages, by 20 May, budget 15000 rupees");
+    const sent = client.waitForResponse((r) => r.url().endsWith("/answers") && r.ok());
+    await client.getByTestId("send-answers").click();
+    await sent;
+    // Wait for the redraw: the boxes clear, or the form goes once nothing is left to ask.
+    await expect.poll(async () => (await boxes.count()) === 0 || (await boxes.first().inputValue()) === "").toBe(true);
+    await expect(client.getByTestId("client-notice")).toBeVisible();
+  }
+  await approve.click();
+  await expect(client.getByTestId("approved-banner")).toContainText("Approved on");
+  await expect(client.getByTestId("client-questions")).toHaveCount(0);
+
+  // The builder checks the link and sees the approval with the dated answers.
+  await page.getByTestId("check-link").click();
+  await expect(page.getByTestId("link-status")).toContainText("Approved by the client");
+  await expect(page.getByTestId("link-status")).toContainText("15000 rupees");
+
+  // Deleting removes it for both sides.
+  page.once("dialog", (d) => void d.accept());
+  await page.getByTestId("delete-link").click();
+  await expect(page.getByTestId("create-link")).toBeVisible();
+  await client.reload();
+  await expect(client.getByTestId("link-gone")).toContainText("expired or was deleted");
+});

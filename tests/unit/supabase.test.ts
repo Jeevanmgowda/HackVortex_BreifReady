@@ -1,105 +1,81 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockSingle = vi.fn();
-const mockSelect = vi.fn(() => ({ single: mockSingle }));
-const mockInsert = vi.fn(() => ({ select: mockSelect }));
-const mockEq = vi.fn(() => ({ single: mockSingle }));
-const mockFromSelect = vi.fn(() => ({ eq: mockEq }));
-const mockFrom = vi.fn(() => ({
-  insert: mockInsert,
-  select: mockFromSelect,
-}));
+const result = vi.fn();
+// One chainable mock for every query: insert/update/delete/select, eq, maybeSingle.
+const query: Record<string, unknown> = {};
+for (const m of ["insert", "update", "delete", "select", "eq"]) query[m] = vi.fn(() => query);
+query.maybeSingle = vi.fn(() => result());
+query.then = (resolve: (v: unknown) => void) => resolve(result());
+const mockFrom = vi.fn(() => query);
 
-vi.mock("@supabase/supabase-js", () => ({
-  createClient: vi.fn(() => ({
-    from: mockFrom,
-  })),
-}));
+vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => ({ from: mockFrom })) }));
 
-import { getBriefById, saveBriefReview } from "@/lib/supabase/server";
+import { createBrief, deleteBrief, getBrief, linksAvailable, updateBrief } from "@/lib/supabase/server";
+import { reviewRules } from "@/lib/review";
+
+const review = reviewRules("Need a website for my bakery by 20 May.", "website");
+const env = { ...process.env };
 
 describe("lib/supabase/server.ts", () => {
-  const savedUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const savedKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
+  beforeEach(() => vi.clearAllMocks());
   afterEach(() => {
-    if (savedUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    else process.env.NEXT_PUBLIC_SUPABASE_URL = savedUrl;
-    if (savedKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    else process.env.SUPABASE_SERVICE_ROLE_KEY = savedKey;
+    process.env = { ...env };
+    vi.unstubAllEnvs();
   });
 
-  it("returns null gracefully when Supabase env vars are missing", async () => {
+  it("keeps briefs in memory without Supabase keys, and hides expired ones", async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const now = Date.parse("2026-12-01T00:00:00Z");
 
-    const saved = await saveBriefReview({
-      redactedInput: "Build a website",
-      clarityScore: 10,
-      modeUsed: "rules",
-      briefJson: { ok: true },
-    });
-    const fetched = await getBriefById("11111111-1111-1111-1111-111111111111");
+    const b = await createBrief({ sourceText: "text", review }, now);
+    expect(b.expiresAt).toBe("2026-12-15T00:00:00.000Z");
+    expect((await getBrief(b.id, now))?.sourceText).toBe("text");
 
-    expect(saved).toBeNull();
-    expect(fetched).toBeNull();
+    await updateBrief(b.id, { review, answers: [], approvedAt: "2026-12-02T00:00:00.000Z" });
+    expect((await getBrief(b.id, now))?.approvedAt).toBe("2026-12-02T00:00:00.000Z");
+
+    expect(await getBrief(b.id, Date.parse("2026-12-15T00:00:00Z"))).toBeNull();
+    await deleteBrief(b.id);
+    expect(await getBrief(b.id, now)).toBeNull();
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it("saves and fetches a brief during normal operation", async () => {
+  it("switches links off in production without keys", () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    vi.stubEnv("NODE_ENV", "production");
+    expect(linksAvailable()).toBe(false);
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://proj.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
-
-    const uuid = "22222222-2222-2222-2222-222222222222";
-    mockSingle.mockResolvedValueOnce({ data: { id: uuid }, error: null });
-
-    const saved = await saveBriefReview({
-      redactedInput: "Build a website",
-      clarityScore: 10,
-      modeUsed: "rules",
-      briefJson: { clarityScore: 10 },
-    });
-    expect(saved).toEqual({ id: uuid });
-
-    mockSingle.mockResolvedValueOnce({
-      data: {
-        id: uuid,
-        created_at: "2026-12-12T00:00:00Z",
-        redacted_input: "Build a website",
-        clarity_score: 10,
-        mode_used: "rules",
-        brief_json: { clarityScore: 10 },
-      },
-      error: null,
-    });
-
-    const fetched = await getBriefById(uuid);
-    expect(fetched?.id).toBe(uuid);
-    expect(fetched?.clarity_score).toBe(10);
+    expect(linksAvailable()).toBe(true);
   });
 
-  it("fails open and returns null when Supabase errors or throws", async () => {
+  it("reads and writes rows in Supabase when keys are set", async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://proj.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
 
-    mockSingle.mockRejectedValueOnce(new Error("network timeout"));
-    const saved = await saveBriefReview({
-      redactedInput: "Build a website",
-      clarityScore: 10,
-      modeUsed: "rules",
-      briefJson: {},
-    });
-    expect(saved).toBeNull();
+    result.mockReturnValueOnce({ error: null });
+    const b = await createBrief({ sourceText: "text", review });
+    expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ id: b.id, redacted_input: "text", answers: [] }));
 
-    mockSingle.mockResolvedValueOnce({
-      data: null,
-      error: { code: "500", message: "db unavailable" },
+    result.mockReturnValueOnce({
+      data: { id: b.id, created_at: b.createdAt, expires_at: b.expiresAt, approved_at: null, redacted_input: "text", brief_json: review, answers: null },
+      error: null,
     });
-    const fetched = await getBriefById("33333333-3333-3333-3333-333333333333");
-    expect(fetched).toBeNull();
+    const got = await getBrief(b.id);
+    expect(got).toMatchObject({ id: b.id, sourceText: "text", answers: [], approvedAt: null });
+
+    result.mockReturnValueOnce({ data: null, error: null });
+    expect(await getBrief(b.id)).toBeNull();
+  });
+
+  it("throws with the error code only when Supabase fails", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://proj.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
+    result.mockReturnValueOnce({ data: null, error: { code: "57014", message: "secret detail" } });
+    await expect(getBrief("33333333-3333-3333-3333-333333333333")).rejects.toThrow("Supabase select failed: 57014");
+    result.mockReturnValueOnce({ error: { code: "42501" } });
+    await expect(deleteBrief("33333333-3333-3333-3333-333333333333")).rejects.toThrow("delete failed: 42501");
   });
 });
