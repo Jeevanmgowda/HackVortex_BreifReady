@@ -81,7 +81,7 @@ export async function POST(request: Request) {
 
     let responsePayload = null;
 
-    if (mode === "hybrid" && (process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY)) {
+    if (mode === "hybrid" && process.env.GEMINI_API_KEY) {
       try {
         const llmItems = await extractWithLLM(redactedText, checklistFields);
         responsePayload = finalize(
