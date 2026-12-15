@@ -37,14 +37,17 @@ test("a vague request becomes an approved brief through the client's link", asyn
     await client.getByTestId("send-answers").click();
     await sent;
     // Wait for the redraw: the boxes clear, or the form goes once nothing is left to ask.
-    await expect.poll(async () => (await boxes.count()) === 0 || (await boxes.first().inputValue()) === "").toBe(true);
+    await expect.poll(() => boxes.evaluateAll((els) => els.every((el) => (el as HTMLTextAreaElement).value === ""))).toBe(true);
     await expect(client.getByTestId("client-notice")).toBeVisible();
   }
   await approve.click();
   await expect(client.getByTestId("approved-banner")).toContainText("Approved on");
   await expect(client.getByTestId("client-questions")).toHaveCount(0);
 
-  // The builder checks the link and sees the approval with the dated answers.
+  // The builder checks the link after a refresh and sees the approval with the dated answers.
+  await page.reload();
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByTestId("client-link-url")).toHaveValue(url);
   await page.getByTestId("check-link").click();
   await expect(page.getByTestId("link-status")).toContainText("Approved by the client");
   await expect(page.getByTestId("link-status")).toContainText("15000 rupees");

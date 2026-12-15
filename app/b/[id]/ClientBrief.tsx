@@ -145,8 +145,8 @@ function BriefView({ brief }: { brief: PublicBrief }) {
   return (
     <section className={`${card} space-y-3`}>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Project brief</p>
-        <h1 className="text-2xl font-extrabold text-ink">{brief.title}</h1>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">From your freelancer, via BriefReady</p>
+        <h1 className="text-2xl font-extrabold text-ink">Your project brief</h1>
       </div>
       {brief.approvedAt ? (
         <p data-testid="approved-banner" className="rounded-2xl bg-ok-bg px-4 py-2.5 text-sm font-semibold text-ok">

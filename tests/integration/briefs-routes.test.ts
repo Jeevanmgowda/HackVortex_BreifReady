@@ -86,6 +86,30 @@ describe("client link routes", () => {
     expect(JSON.stringify(view.answers)).not.toContain("98450");
   });
 
+  it("redacts emails inside the review's quotes before storing it", async () => {
+    const text = "Need a website for my bakery. Send the design to owner@bakery.in by 20 May.";
+    const review = reviewRules(text, "website");
+    review.items[0] = { ...review.items[0], label: "confirmed", quote: "Send the design to owner@bakery.in" };
+    review.brief.confirmed.push({ field: review.items[0].field, title: "Test", quote: "Send the design to owner@bakery.in" });
+    const res = await createPost(req("/api/briefs", "POST", { text, review, consent: true }));
+    const { id, path } = await res.json();
+    const view = await (await briefGet(req(path, "GET"), ctx(id))).text();
+    expect(view).not.toContain("owner@bakery.in");
+    expect(view).toContain("[REDACTED_EMAIL]");
+  });
+
+  it("keeps 'not sure yet' as Unclear with a follow-up, but 'No' answers the question", async () => {
+    const { id, path } = await createLink();
+    const res = await answersPost(
+      req(`${path}/answers`, "POST", { answers: [{ field: "budget", answer: "Not sure yet" }, { field: "features", answer: "No" }] }),
+      ctx(id),
+    );
+    const view = (await res.json()) as PublicBrief;
+    expect(view.questions).toContainEqual(expect.objectContaining({ field: "budget", answered: true }));
+    expect(view.confirmed.map((c) => c.field)).not.toContain("budget");
+    expect(view.confirmed).toContainEqual(expect.objectContaining({ field: "features", quote: "No" }));
+  });
+
   it("returns 404 after deletion and for made-up ids", async () => {
     const { id, path } = await createLink();
     expect((await briefDelete(req(path, "DELETE"), ctx(id))).status).toBe(204);

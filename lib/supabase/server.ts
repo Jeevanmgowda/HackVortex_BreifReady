@@ -85,11 +85,16 @@ export async function createBrief(
     review: input.review,
     answers: [],
   };
+  // Expired links are deleted, not only hidden, so nothing is kept past the 14 days the builder agreed to.
+  // shortcut: this runs when a link is created; add a scheduled job if links are created rarely.
   const db = supabase();
   if (!db) {
+    for (const [id, b] of memory()) if (expired(b, now)) memory().delete(id);
     memory().set(brief.id, brief);
     return brief;
   }
+  const purge = await db.from("briefs").delete().lt("expires_at", brief.createdAt);
+  if (purge.error) fail("purge", purge.error.code);
   const { error } = await db.from("briefs").insert({
     id: brief.id,
     created_at: brief.createdAt,

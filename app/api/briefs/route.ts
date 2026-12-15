@@ -31,7 +31,9 @@ export async function POST(request: Request) {
     const retryAfter = await limitRequest(request);
     if (retryAfter !== null) return rateLimitedResponse(retryAfter);
 
-    const brief = await createBrief({ sourceText: redactPII(parsed.data.text).redactedText, review: parsed.data.review });
+    // The review's quotes were built in the browser from the unredacted text, so redact it here too before storing.
+    const review = ReviewResponse.parse(JSON.parse(redactPII(JSON.stringify(parsed.data.review)).redactedText));
+    const brief = await createBrief({ sourceText: redactPII(parsed.data.text).redactedText, review });
     return Response.json({ id: brief.id, path: `/b/${brief.id}`, expiresAt: brief.expiresAt }, { status: 201 });
   } catch (err) {
     return internal("POST /api/briefs", err);

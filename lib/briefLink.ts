@@ -18,7 +18,6 @@ export interface OpenQuestion {
 /** The client's view. Leaves out the builder's notes (item reasons) and the original request. */
 export interface PublicBrief {
   id: string;
-  title: string;
   projectType: SharedBrief["review"]["projectType"];
   confirmed: { field: Field; title: string; quote: string }[];
   questions: OpenQuestion[];
@@ -47,7 +46,6 @@ export function canApprove(b: SharedBrief): boolean {
 export function publicView(b: SharedBrief): PublicBrief {
   return {
     id: b.id,
-    title: b.review.brief.title,
     projectType: b.review.projectType,
     confirmed: b.review.brief.confirmed.map(({ field, title, quote }) => ({ field, title, quote })),
     questions: openQuestions(b),
@@ -58,6 +56,10 @@ export function publicView(b: SharedBrief): PublicBrief {
   };
 }
 
+// "Not sure yet" is a fine answer, but it confirms nothing. "No" and "None" are real answers (no extra features).
+const NOT_SURE =
+  /\b(not sure|unsure|don['’]?t know|do not know|dunno|no idea|not decided|undecided|haven['’]?t decided|maybe|later|depends|tbd|tbc|pata nahi|malum nahi|abhi nahi|dekhte hain)\b|^\s*\?+\s*$/i;
+
 /**
  * Turns one answer into the item for its question's field.
  * The rules extractor reads it first ("by 20 May" → deadline); if it finds nothing for that field,
@@ -65,6 +67,13 @@ export function publicView(b: SharedBrief): PublicBrief {
  * and the vague-word check can still mark it Unclear with a follow-up question.
  */
 function itemFor(field: Field, answer: string, type: SharedBrief["review"]["projectType"]): Item {
+  if (NOT_SURE.test(answer)) {
+    const spec = checklistFor(type).byField[field];
+    return {
+      id: `a_${field}`, field, label: "unclear", quote: answer, reason: "The client isn't sure yet.",
+      question: spec?.defaultQuestion ?? null, impact: spec?.defaultImpact ?? null, needsReview: false,
+    };
+  }
   const found = reviewRules(answer, type).items.find((it) => it.field === field && it.label !== "missing" && it.quote);
   if (found) return found;
   return verifyVague([

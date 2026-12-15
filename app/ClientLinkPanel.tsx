@@ -9,13 +9,37 @@ const btn =
 const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
 const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
 
+type SavedLink = { text: string; id: string; url: string; expiresAt: string };
+const LINK_KEY = "briefready-client-link";
+
+// The client may answer hours later, after a refresh: keep the link for the request it was made from.
+function savedLink(text: string): Omit<SavedLink, "text"> | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(LINK_KEY) ?? "null") as SavedLink | null;
+    return s && s.text === text && Date.parse(s.expiresAt) > Date.now() ? { id: s.id, url: s.url, expiresAt: s.expiresAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeLink(link: SavedLink | null) {
+  try {
+    if (link) localStorage.setItem(LINK_KEY, JSON.stringify(link));
+    else localStorage.removeItem(LINK_KEY);
+  } catch {}
+}
+
 const date = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 /** The builder sends the client one link; the client answers there and approves. */
 export function ClientLinkPanel({ text, review }: { text: string; review: ReviewResponse }) {
   const [consent, setConsent] = useState(false);
-  const [link, setLink] = useState<{ id: string; url: string; expiresAt: string } | null>(null);
+  const [link, setLinkState] = useState(() => savedLink(text));
+  const setLink = (l: Omit<SavedLink, "text"> | null) => {
+    setLinkState(l);
+    storeLink(l && { text, ...l });
+  };
   const [status, setStatus] = useState<PublicBrief | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");

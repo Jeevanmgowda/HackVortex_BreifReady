@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const result = vi.fn();
+const result = vi.fn(() => ({ error: null }) as unknown);
 // One chainable mock for every query: insert/update/delete/select, eq, maybeSingle.
 const query: Record<string, unknown> = {};
-for (const m of ["insert", "update", "delete", "select", "eq"]) query[m] = vi.fn(() => query);
+for (const m of ["insert", "update", "delete", "select", "eq", "lt"]) query[m] = vi.fn(() => query);
 query.maybeSingle = vi.fn(() => result());
 query.then = (resolve: (v: unknown) => void) => resolve(result());
 const mockFrom = vi.fn(() => query);
@@ -36,8 +36,12 @@ describe("lib/supabase/server.ts", () => {
     expect((await getBrief(b.id, now))?.approvedAt).toBe("2026-12-02T00:00:00.000Z");
 
     expect(await getBrief(b.id, Date.parse("2026-12-15T00:00:00Z"))).toBeNull();
-    await deleteBrief(b.id);
+    // Creating another link after the expiry removes the old one from memory for good.
+    await createBrief({ sourceText: "new", review }, Date.parse("2026-12-16T00:00:00Z"));
     expect(await getBrief(b.id, now)).toBeNull();
+    const c = await createBrief({ sourceText: "text", review }, now);
+    await deleteBrief(c.id);
+    expect(await getBrief(c.id, now)).toBeNull();
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
@@ -55,8 +59,9 @@ describe("lib/supabase/server.ts", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://proj.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
 
-    result.mockReturnValueOnce({ error: null });
     const b = await createBrief({ sourceText: "text", review });
+    // Expired links are deleted before a new one is stored.
+    expect(query.lt).toHaveBeenCalledWith("expires_at", b.createdAt);
     expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ id: b.id, redacted_input: "text", answers: [] }));
 
     result.mockReturnValueOnce({
