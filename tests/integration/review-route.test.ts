@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET as briefGet } from "@/app/api/briefs/[id]/route";
 import { POST as reviewPost } from "@/app/api/review/route";
 import * as rateLimitMod from "@/lib/sharedRateLimit";
 import * as supabaseMod from "@/lib/supabase/server";
@@ -44,18 +43,17 @@ describe("POST /api/review & GET /api/briefs/[id] integration", () => {
 
     const json = await res.json();
     expect(json.modeUsed).toBe("rules");
-    expect(json.briefId).toBeNull();
+    expect(json).not.toHaveProperty("briefId");
   });
 
-  it("persists briefId and sets X-RateLimit-Remaining when Redis & Supabase succeed", async () => {
-    const uuid = "44444444-4444-4444-4444-444444444444";
+  it("sets X-RateLimit-Remaining from Redis and stores nothing (links are created with consent)", async () => {
     vi.spyOn(rateLimitMod, "checkReviewRateLimit").mockResolvedValueOnce({
       allowed: true,
       remaining: 7,
       resetAt: Date.now() + 30_000,
       bypassed: false,
     });
-    vi.spyOn(supabaseMod, "saveBriefReview").mockResolvedValueOnce({ id: uuid });
+    const store = vi.spyOn(supabaseMod, "createBrief");
 
     const req = new Request("http://localhost/api/review", {
       method: "POST",
@@ -74,7 +72,8 @@ describe("POST /api/review & GET /api/briefs/[id] integration", () => {
     expect(res.headers.get("X-RateLimit-Remaining")).toBe("7");
 
     const json = await res.json();
-    expect(json.briefId).toBe(uuid);
+    expect(json).not.toHaveProperty("briefId");
+    expect(store).not.toHaveBeenCalled();
   });
 
   it("returns 429 with X-RateLimit-Remaining: 0 and Retry-After when rate limited", async () => {
@@ -98,29 +97,5 @@ describe("POST /api/review & GET /api/briefs/[id] integration", () => {
 
     const json = await res.json();
     expect(json.error).toContain("Too many requests");
-  });
-
-  it("GET /api/briefs/[id] returns 404 when unconfigured and 200 when found", async () => {
-    const uuid = "55555555-5555-5555-5555-555555555555";
-    const missingRes = await briefGet(new Request(`http://localhost/api/briefs/${uuid}`), {
-      params: Promise.resolve({ id: uuid }),
-    });
-    expect(missingRes.status).toBe(404);
-
-    vi.spyOn(supabaseMod, "getBriefById").mockResolvedValueOnce({
-      id: uuid,
-      created_at: "2026-12-12T00:00:00Z",
-      redacted_input: "Build a website",
-      clarity_score: 10,
-      mode_used: "rules",
-      brief_json: { clarityScore: 10 },
-    });
-
-    const foundRes = await briefGet(new Request(`http://localhost/api/briefs/${uuid}`), {
-      params: Promise.resolve({ id: uuid }),
-    });
-    expect(foundRes.status).toBe(200);
-    const json = await foundRes.json();
-    expect(json.id).toBe(uuid);
   });
 });

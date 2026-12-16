@@ -29,7 +29,7 @@ All are optional. Put them in `.env.local`, which git ignores.
 | `GEMINI_API_KEY` | Google Gemini key for the AI review | Every review uses the rules engine, and the page says so |
 | `GEMINI_MODEL`, `GEMINI_BACKUP_MODEL` | Main and backup model names | The code defaults (the live site sets `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite`) |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Rate limit shared across server instances (10 reviews a minute per IP) | Each server instance keeps its own in-memory limit |
-| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Saves each review to Supabase (table in `supabase/schema.sql`) | Nothing is saved; this is how the live site runs |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Client links are stored in Supabase. Run `supabase/schema.sql` in the Supabase SQL editor first | In development, links are kept in memory until the server restarts. In production, client links are switched off |
 
 ## Test it
 
@@ -53,13 +53,17 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, coverage, build and the en
 4. Code checks every item: schema (Zod), exact-quote match, vague words, and any skipped field added as Missing.
 5. Code builds the brief (from Confirmed items only), the questions and the Clarity Score.
 
-`POST /api/merge` does the same for a client's reply, and `GET /api/health` reports whether the app and the AI are up. If the server can't be reached, the same rules and checks run in the browser. More detail is in [docs/architecture.md](docs/architecture.md).
+`POST /api/merge` does the same for a client's reply pasted by the builder.
+
+**Client link.** From the Questions tab the builder ticks a consent box and creates a link (`POST /api/briefs`, valid 14 days). The client opens `/b/[id]`, answers one question per card (`POST /api/briefs/[id]/answers`) and approves the brief (`POST /api/briefs/[id]/approve`). Each answer enters the brief as the client's own words; vague answers and "not sure yet" come back as follow-up questions. Either side can delete the brief (`DELETE /api/briefs/[id]`), and expired links are deleted. Only the server reads the table, using the service-role key.
+
+The app also has `GET /api/health`, which reports whether the app and the AI are up. If the server can't be reached, the same rules and checks run in the browser. More detail is in [docs/architecture.md](docs/architecture.md).
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `app/` | The page (`page.tsx`) and the API routes (`api/review`, `api/merge`, `api/health`, `api/briefs`) |
+| `app/` | The builder's page (`page.tsx`), the client's page (`b/[id]`) and the API routes (`api/review`, `api/merge`, `api/health`, `api/briefs`) |
 | `lib/` | Shared logic that runs on the server and in the browser: rules extractor, verification checks, brief and score, merge, redaction, rate limit |
 | `lib/llm/` | Gemini client and prompt (server only) |
 | `data/` | Checklists, vague-word list, sample requests and page copy |

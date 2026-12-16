@@ -4,7 +4,6 @@ import { checkReviewRateLimit } from "@/lib/sharedRateLimit";
 import { redactPII } from "@/lib/redact";
 import { finalize, reviewRules } from "@/lib/review";
 import { ReviewRequest, type Field } from "@/lib/schema";
-import { saveBriefReview } from "@/lib/supabase/server";
 import { checklistFor, detectProjectType } from "@/lib/verify";
 
 const MAX_BODY_BYTES = 64 * 1024; // 64 KB
@@ -81,7 +80,7 @@ export async function POST(request: Request) {
 
     let responsePayload = null;
 
-    if (mode === "hybrid" && (process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY)) {
+    if (mode === "hybrid" && process.env.GEMINI_API_KEY) {
       try {
         const llmItems = await extractWithLLM(redactedText, checklistFields);
         responsePayload = finalize(
@@ -109,18 +108,8 @@ export async function POST(request: Request) {
       responsePayload = reviewRules(text, type);
     }
 
-    const saved = await saveBriefReview({
-      redactedInput: redactedText,
-      clarityScore: responsePayload.clarityScore,
-      modeUsed: responsePayload.modeUsed,
-      briefJson: responsePayload,
-    });
-
     return NextResponse.json(
-      {
-        ...responsePayload,
-        briefId: saved?.id ?? null,
-      },
+      responsePayload,
       {
         status: 200,
         headers: {

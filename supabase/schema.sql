@@ -8,6 +8,13 @@ create table if not exists public.briefs (
   brief_json jsonb not null
 );
 
+-- Client links (Round 3). A brief is only stored when the builder creates a link and ticks the consent box.
+-- Each answer in `answers` is {field, question, answer, at}: the dated record of what the client said.
+-- Deleting a brief removes the row, so there is no deleted_at column.
+alter table public.briefs add column if not exists answers jsonb not null default '[]'::jsonb;
+alter table public.briefs add column if not exists approved_at timestamptz;
+alter table public.briefs add column if not exists expires_at timestamptz not null default now() + interval '14 days';
+
 -- Enable Row Level Security (RLS)
 alter table public.briefs enable row level security;
 
@@ -18,8 +25,7 @@ create policy "Service role full access on briefs"
   using (auth.role() = 'service_role')
   with check (auth.role() = 'service_role');
 
--- Allow read access by id for shareable brief links
-create policy "Allow public read by id for shareable briefs"
-  on public.briefs
-  for select
-  using (true);
+-- No public read policy: with RLS on, the anon key can read nothing.
+-- Shared links are served by GET /api/briefs/[id], which reads one row by its UUID with the service role.
+-- Remove the old policy from databases created with an earlier version of this file.
+drop policy if exists "Allow public read by id for shareable briefs" on public.briefs;

@@ -25,6 +25,7 @@ import type {
   ReviewResponse,
 } from "@/lib/schema";
 import { checklistFor } from "@/lib/verify";
+import { ClientLinkPanel } from "./ClientLinkPanel";
 
 type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
@@ -169,7 +170,7 @@ const PLAN = [
   "AI review, with built-in rules as a backup",
   "Clarity Score, draft brief and ranked questions",
   "Copy or download as Markdown",
-  "Nothing you paste is stored on a server",
+  "Nothing is stored unless you create a client link",
 ];
 const tone = (band: ReviewResponse["brief"]["clarityBand"]) =>
   band === "Not ready to quote"
@@ -1732,6 +1733,8 @@ export default function Home() {
                         Nothing left to ask: every item is confirmed.
                       </p>
                     )}
+
+                    {result.questions.length > 0 && <ClientLinkPanel key={reviewed} text={reviewed} review={result} />}
 
                     {/* Phase 2: Answer Merge input */}
                     <form

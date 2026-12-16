@@ -1,104 +1,154 @@
+// Server only. Stores briefs shared with a client through a link, in Supabase.
+// Without Supabase keys it keeps them in memory, but only outside production:
+// on Vercel each instance has its own memory, so a link would break on the next request.
 import { createClient } from "@supabase/supabase-js";
+import type { Field, ReviewResponse } from "@/lib/schema";
 
-export interface SaveBriefPayload {
-  redactedInput: string;
-  clarityScore: number;
-  modeUsed: "hybrid" | "rules";
-  briefJson: unknown;
+export const LINK_DAYS = 14;
+
+export interface ClientAnswer {
+  field: Field;
+  question: string;
+  answer: string;
+  at: string;
 }
 
-export interface SavedBriefRecord {
+export interface SharedBrief {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  approvedAt: string | null;
+  /** The builder's original request, with emails and phone numbers redacted. */
+  sourceText: string;
+  review: ReviewResponse;
+  answers: ClientAnswer[];
+}
+
+export type BriefUpdate = Pick<SharedBrief, "review" | "answers" | "approvedAt">;
+
+interface Row {
   id: string;
   created_at: string;
+  expires_at: string;
+  approved_at: string | null;
   redacted_input: string;
-  clarity_score: number;
-  mode_used: "hybrid" | "rules";
-  brief_json: unknown;
+  brief_json: ReviewResponse;
+  answers: ClientAnswer[] | null;
 }
 
-function getSupabaseServerClient() {
+const COLUMNS = "id, created_at, expires_at, approved_at, redacted_input, brief_json, answers";
+
+function supabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) {
-    return null;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+// Kept on globalThis so links survive the dev server reloading this module.
+// shortcut: in-memory links vanish when the dev server restarts; fine for local runs and e2e tests.
+const g = globalThis as { __briefStore?: Map<string, SharedBrief> };
+const memory = () => (g.__briefStore ??= new Map());
+
+/** False in production without Supabase keys: client links are switched off there. */
+export function linksAvailable(): boolean {
+  return supabase() !== null || process.env.NODE_ENV !== "production";
+}
+
+const fromRow = (r: Row): SharedBrief => ({
+  id: r.id,
+  createdAt: r.created_at,
+  expiresAt: r.expires_at,
+  approvedAt: r.approved_at,
+  sourceText: r.redacted_input,
+  review: r.brief_json,
+  answers: r.answers ?? [],
+});
+
+const expired = (b: SharedBrief, now: number) => Date.parse(b.expiresAt) <= now;
+
+// Errors from Supabase are thrown with their code only, never the stored text; routes turn them into a 500.
+function fail(op: string, code?: string): never {
+  throw new Error(`Supabase ${op} failed: ${code ?? "unknown_error"}`);
+}
+
+export async function createBrief(
+  input: { sourceText: string; review: ReviewResponse },
+  now = Date.now(),
+): Promise<SharedBrief> {
+  const brief: SharedBrief = {
+    id: crypto.randomUUID(),
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + LINK_DAYS * 86_400_000).toISOString(),
+    approvedAt: null,
+    sourceText: input.sourceText,
+    review: input.review,
+    answers: [],
+  };
+  // Expired links are deleted, not only hidden, so nothing is kept past the 14 days the builder agreed to.
+  // shortcut: this runs when a link is created; add a scheduled job if links are created rarely.
+  const db = supabase();
+  if (!db) {
+    for (const [id, b] of memory()) if (expired(b, now)) memory().delete(id);
+    memory().set(brief.id, brief);
+    return brief;
   }
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
+  const purge = await db.from("briefs").delete().lt("expires_at", brief.createdAt);
+  if (purge.error) fail("purge", purge.error.code);
+  const { error } = await db.from("briefs").insert({
+    id: brief.id,
+    created_at: brief.createdAt,
+    expires_at: brief.expiresAt,
+    redacted_input: brief.sourceText,
+    clarity_score: brief.review.clarityScore,
+    mode_used: brief.review.modeUsed,
+    brief_json: brief.review,
+    answers: [],
   });
+  if (error) fail("insert", error.code);
+  return brief;
 }
 
-/**
- * Persists a verified, redacted brief review to Supabase.
- * Fails open: returns null if env vars are missing or if Supabase errors.
- * Never logs raw or redacted client text.
- */
-export async function saveBriefReview(
-  payload: SaveBriefPayload,
-): Promise<{ id: string } | null> {
-  const client = getSupabaseServerClient();
-  if (!client) {
-    return null;
+/** Null when the brief does not exist, was deleted, or its link has expired. */
+export async function getBrief(id: string, now = Date.now()): Promise<SharedBrief | null> {
+  const db = supabase();
+  let brief: SharedBrief | null;
+  if (!db) {
+    brief = memory().get(id) ?? null;
+  } else {
+    const { data, error } = await db.from("briefs").select(COLUMNS).eq("id", id).maybeSingle();
+    if (error) fail("select", error.code);
+    brief = data ? fromRow(data as Row) : null;
   }
-
-  try {
-    const { data, error } = await client
-      .from("briefs")
-      .insert({
-        redacted_input: payload.redactedInput,
-        clarity_score: payload.clarityScore,
-        mode_used: payload.modeUsed,
-        brief_json: payload.briefJson,
-      })
-      .select("id")
-      .single();
-
-    if (error || !data?.id) {
-      console.warn("Supabase saveBriefReview failed", {
-        code: error?.code ?? "unknown_error",
-      });
-      return null;
-    }
-
-    return { id: String(data.id) };
-  } catch (err) {
-    console.warn("Supabase saveBriefReview threw", {
-      message: err instanceof Error ? err.message : "unknown_error",
-    });
-    return null;
-  }
+  return brief && !expired(brief, now) ? brief : null;
 }
 
-/**
- * Fetches a saved brief review by UUID for shareable links.
- * Returns null if Supabase is unconfigured, the row is missing, or an error occurs.
- */
-export async function getBriefById(id: string): Promise<SavedBriefRecord | null> {
-  const client = getSupabaseServerClient();
-  if (!client) {
-    return null;
+export async function updateBrief(id: string, update: BriefUpdate): Promise<void> {
+  const db = supabase();
+  if (!db) {
+    const brief = memory().get(id);
+    if (brief) memory().set(id, { ...brief, ...update });
+    return;
   }
+  const { error } = await db
+    .from("briefs")
+    .update({
+      brief_json: update.review,
+      clarity_score: update.review.clarityScore,
+      answers: update.answers,
+      approved_at: update.approvedAt,
+    })
+    .eq("id", id);
+  if (error) fail("update", error.code);
+}
 
-  try {
-    const { data, error } = await client
-      .from("briefs")
-      .select("id, created_at, redacted_input, clarity_score, mode_used, brief_json")
-      .eq("id", id)
-      .single();
-
-    if (error || !data) {
-      if (error && error.code !== "PGRST116") {
-        console.warn("Supabase getBriefById failed", {
-          code: error.code ?? "unknown_error",
-        });
-      }
-      return null;
-    }
-
-    return data as SavedBriefRecord;
-  } catch (err) {
-    console.warn("Supabase getBriefById threw", {
-      message: err instanceof Error ? err.message : "unknown_error",
-    });
-    return null;
+/** Removes the brief and every answer for good. */
+export async function deleteBrief(id: string): Promise<void> {
+  const db = supabase();
+  if (!db) {
+    memory().delete(id);
+    return;
   }
+  const { error } = await db.from("briefs").delete().eq("id", id);
+  if (error) fail("delete", error.code);
 }
