@@ -46,6 +46,7 @@ test("a vague request becomes an approved brief through the client's link", asyn
 
   // The builder checks the link after a refresh and sees the approval with the dated answers.
   await page.reload();
+  await page.getByTestId("restore-draft-button").click();
   await page.getByRole("tab", { name: /Questions/ }).click();
   await expect(page.getByTestId("client-link-url")).toHaveValue(url);
   await page.getByTestId("check-link").click();
