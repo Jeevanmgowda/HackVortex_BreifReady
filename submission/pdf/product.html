@@ -39,6 +39,7 @@
   figure img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
   figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 5px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  ol { margin: 4px 0 8px; padding-left: 22px; }
   .three-one { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; align-items: start; }
   .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 1px 7px; border-radius: 10px; }
   .t-done { background: #dcfce7; color: var(--ok); } .t-part { background: #fef3c7; color: var(--warn); } .t-open { background: #fee2e2; color: var(--bad); }
@@ -86,11 +87,11 @@
 <table>
   <thead><tr><th style="width:24%">Scored on</th><th style="width:9%">Points</th><th>Where it is covered</th><th style="width:15%">Section</th></tr></thead>
   <tbody>
-    <tr><td>Completeness</td><td>25</td><td>Every feature that works on the live link, the main journeys tested end to end, and what is left undone, stated plainly</td><td>2, 5, 9</td></tr>
-    <tr><td>The three improvements</td><td>20</td><td>Exactly the three named at Round 2: client answer link, scope-change check, real benchmark, each with its "done when" result</td><td>3</td></tr>
-    <tr><td>Reliability</td><td>20</td><td>Bad input, empty states, refreshes and repeated actions, and the fallbacks when the AI or the network fails</td><td>4, 5</td></tr>
-    <tr><td>Usability</td><td>20</td><td>The journey a freelancer follows without a walkthrough, on a phone too, with screenshots</td><td>1, 2, 3</td></tr>
-    <tr><td>Documentation and roadmap</td><td>15</td><td>Architecture, how to run it from the README, and a roadmap where each step says why and how we'll measure it</td><td>4, 6</td></tr>
+    <tr><td>Completeness</td><td>25</td><td>Every feature that works on the live link, the main journeys tested end to end, and what is left undone, stated plainly</td><td>3, 6, 12</td></tr>
+    <tr><td>The three improvements</td><td>20</td><td>Exactly the three named at Round 2: client answer link, scope-change check, real benchmark, each with its "done when" result</td><td>4</td></tr>
+    <tr><td>Reliability</td><td>20</td><td>Bad input, empty states, refreshes and repeated actions, and the fallbacks when the AI or the network fails</td><td>5, 6</td></tr>
+    <tr><td>Usability</td><td>20</td><td>The journey a freelancer follows without a walkthrough, on a phone too, with screenshots</td><td>1, 2, 3, 4</td></tr>
+    <tr><td>Documentation and roadmap</td><td>15</td><td>Architecture, how to run it from the README, and a roadmap where each step says why and how we'll measure it</td><td>5, 8, 9</td></tr>
   </tbody>
 </table>
 
@@ -98,7 +99,7 @@
 <div class="stats">
   <div class="stat"><b>3 / 3</b><span>Round 2 improvements delivered</span></div>
   <div class="stat"><b>0</b><span>invented quotes in every eval we ran</span></div>
-  <div class="stat"><b>162</b><span>unit and integration tests passing</span></div>
+  <div class="stat"><b>163</b><span>unit and integration tests passing</span></div>
   <div class="stat"><b>25 / 25</b><span>reliability checks passed on the live site</span></div>
 </div>
 
@@ -116,14 +117,14 @@
 
 <h3>How we worked these three days</h3>
 <ul>
-  <li><b>Pull requests and CI, every time.</b> All 27 changes that reached <code>main</code> in Round 3 went through a pull request, and CI ran lint, type checks, tests, the build and the end-to-end suite on each one. Nothing was pushed straight to <code>main</code>.</li>
+  <li><b>Pull requests and CI, every time.</b> All 29 changes that reached <code>main</code> in Round 3 went through a pull request, and CI ran lint, type checks, tests, the build and the end-to-end suite on each one. Nothing was pushed straight to <code>main</code>.</li>
   <li><b>The three we named came first.</b> Rule 21 judges us on the improvements we committed to at Round 2, so polish waited until all three worked.</li>
   <li><b>We wrote the test sets before the code where we could.</b> The 30 scope-check messages were written and labelled before the check existed, so the code wasn't tuned to pass them.</li>
-  <li><b>If something isn't finished, we say so.</b> Section 9 lists every known limit, rather than leaving it for a judge to find.</li>
+  <li><b>If something isn't finished, we say so.</b> Section 12 lists every known limit, rather than leaving it for a judge to find.</li>
 </ul>
 
 <h3>Who owned what</h3>
-<p>Ownership as planned at the start of Round 3. What each person actually built is in section 7.</p>
+<p>Ownership as planned at the start of Round 3. What each person actually built is in section 10.</p>
 <table>
   <thead><tr><th style="width:22%">Member</th><th>Round 3 focus</th><th style="width:36%">Also owned</th></tr></thead>
   <tbody>
@@ -136,8 +137,65 @@
   </tbody>
 </table>
 
+
+<h3>Everything this document is asked to cover</h3>
+<table class="avoid">
+  <thead><tr><th>Item</th><th style="width:22%">Where</th><th>Item</th><th style="width:16%">Where</th></tr></thead>
+  <tbody>
+    <tr><td>Our reading of the problem statement</td><td>Section 1</td><td>Development plan for the three rounds</td><td>Section 8</td></tr>
+    <tr><td>Who the users are</td><td>Section 1</td><td>Expected impact</td><td>Section 7</td></tr>
+    <tr><td>Proposed solution and product workflow</td><td>Section 2</td><td>Where the product goes after the event</td><td>Section 9</td></tr>
+    <tr><td>Main features</td><td>Section 3</td><td>Team and participant details</td><td>Cover, section 10</td></tr>
+    <tr><td>The three improvements after Round 2</td><td>Section 4</td><td>Each member's role and part, in their own words</td><td>Section 10</td></tr>
+    <tr><td>Technology stack and architecture</td><td>Section 5</td><td>Testing details; AI disclosure; known limits</td><td>Sections 6, 11, 12</td></tr>
+    <tr><td>Who is responsible for what</td><td>Page 2, section 10</td><td></td><td></td></tr>
+  </tbody>
+</table>
+
+<!-- ============ PROBLEM + USERS ============ -->
+<h2 class="page-break">1. The problem, as we read it, and who it's for</h2>
+<p><b>Problem statement:</b> <span class="fill">[the problem statement title or number exactly as the organisers gave it]</span></p>
+<p>Our reading is this. Small projects in India are agreed over WhatsApp, email and freelance marketplaces, usually from a first message that is short, friendly and vague. The builder has to quote from that message. Most of the decisions that set the price and the timeline are not in it, and the ones that are, are often written in words like "modern", "simple" or "jaldi" that mean something different to each person.</p>
+<p>That gap causes three problems we wanted to solve:</p>
+<ol>
+  <li><b>Wrong quotes.</b> The builder guesses the pages, features and deadline, and the guess becomes the price.</li>
+  <li><b>Slow back-and-forth.</b> Asking for everything at once puts clients off; asking bit by bit takes days.</li>
+  <li><b>Scope creep after the deal.</b> "Can you also add…" arrives once work has started, and with nothing written down, it's hard to say it wasn't agreed.</li>
+</ol>
+
+<h3>What real job posts leave out</h3>
+<p>Before building, we read 17 public website job posts on Freelancer and checked each against our 10 fields. The pattern was clear. Clients say <i>what</i> they want (pages and features) but almost never <i>how the work will run</i>.</p>
+<figure class="avoid">
+<svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg">
+  <text x="10" y="16" font-size="12.5" font-weight="700" fill="#0f172a">Share of 17 posts that did not clearly state each field</text>
+  <g font-size="11" fill="#334155">
+    <text x="170" y="44" text-anchor="end">Revisions</text><rect x="180" y="33" width="600" height="15" fill="#b91c1c"/><text x="788" y="45">100%</text>
+    <text x="170" y="66" text-anchor="end">Content owner</text><rect x="180" y="55" width="564" height="15" fill="#b91c1c"/><text x="752" y="67">94%</text>
+    <text x="170" y="88" text-anchor="end">Design references</text><rect x="180" y="77" width="564" height="15" fill="#b91c1c"/><text x="752" y="89">94%</text>
+    <text x="170" y="110" text-anchor="end">Deadline</text><rect x="180" y="99" width="492" height="15" fill="#d97706"/><text x="680" y="111">82%</text>
+    <text x="170" y="132" text-anchor="end">Hosting</text><rect x="180" y="121" width="492" height="15" fill="#d97706"/><text x="680" y="133">82%</text>
+    <text x="170" y="154" text-anchor="end">Definition of done</text><rect x="180" y="143" width="492" height="15" fill="#d97706"/><text x="680" y="155">82%</text>
+    <text x="170" y="176" text-anchor="end">Budget</text><rect x="180" y="165" width="456" height="15" fill="#d97706"/><text x="644" y="177">76%</text>
+    <text x="170" y="198" text-anchor="end">Scope</text><rect x="180" y="187" width="246" height="15" fill="#94a3b8"/><text x="434" y="199">41%</text>
+    <text x="170" y="220" text-anchor="end">Pages</text><rect x="180" y="209" width="174" height="15" fill="#94a3b8"/><text x="362" y="221">29%</text>
+    <text x="170" y="242" text-anchor="end">Features</text><rect x="180" y="231" width="174" height="15" fill="#94a3b8"/><text x="362" y="243">29%</text>
+  </g>
+</svg>
+<figcaption>Figure A. Desk research on 17 public Freelancer posts (12 Dec 2026, sources listed in <code>research/findings.md</code>). 13 of 17 clearly stated 5 or fewer of the 10 fields; the median scored 36/100. Labelled once, not yet checked by a second person.</figcaption>
+</figure>
+
+<h3>Who the users are</h3>
+<table>
+  <thead><tr><th style="width:24%">User</th><th>Who they are</th><th style="width:36%">What they need from BriefReady</th></tr></thead>
+  <tbody>
+    <tr><td><b>Freelance builders</b><br><span class="small">main user</span></td><td>Web and software freelancers in India, from students taking their first projects to experienced developers. They get work through marketplaces like Freelancer and through WhatsApp referrals, and usually quote alone, with no account manager.</td><td>Know what is missing before quoting, ask the right questions politely, and keep a record of what was agreed.</td></tr>
+    <tr><td><b>Small studios and agencies</b></td><td>Small teams that take on many small website and app projects.</td><td>The same questions asked the same way on every project, and fewer arguments about scope.</td></tr>
+    <tr><td><b>Their clients</b><br><span class="small">on the other side of the link</span></td><td>Shop owners, clinics, NGOs and startups who write in English, Indian English or Hinglish, mostly on a phone. They don't want another account.</td><td>Answer a few clear questions on their phone, in their own words, with no login, and see what they agreed to.</td></tr>
+  </tbody>
+</table>
+
 <!-- ============ CORE IDEA + JOURNEY ============ -->
-<h2 class="page-break">1. How BriefReady works</h2>
+<h2>2. Our solution and how it works</h2>
 <p>The rule we built everything around is simple: <b>the AI only suggests, and code checks every quote.</b> A language model is good at reading messy messages, but it will sometimes "remember" something the client never wrote. So the model proposes items, and plain code decides what is shown. If a quote can't be found word for word in the client's message, it can never be shown as Confirmed.</p>
 
 <figure>
@@ -214,7 +272,7 @@
 </figure>
 
 <!-- ============ FEATURES ============ -->
-<h2 class="page-break">2. Complete list of features</h2>
+<h2>3. Complete list of features</h2>
 <p>Everything below works on the live link today. We left out anything that only half works.</p>
 
 <figure><img src="img/review.jpg" alt="BriefReady review screen"><figcaption>Figure 3. A review of the vague sample: highlighted quotes on the left, score and items on the right.</figcaption></figure>
@@ -253,7 +311,7 @@
 </table>
 
 <!-- ============ IMPROVEMENTS ============ -->
-<h2 class="page-break">3. Improvements completed after Round 2</h2>
+<h2>4. Improvements completed after Round 2</h2>
 <p>At Round 2 we named three improvements. All three are done. Each one is judged below against the "done when" line we wrote in our Round 3 plan, before we started.</p>
 
 <h3>Improvement 1: client answer link and approved brief <span class="tag t-done">Done</span></h3>
@@ -373,7 +431,7 @@
   <li>All 30 are website requests, and the same set was used for tuning. The rules engine's 99.7% is therefore best read as "it now handles the phrasing we found", not as real-world accuracy.</li>
   <li>Our plan aimed for 50 requests labelled by two people. We reached the plan's fallback size of 30, without the second labeller.</li>
 </ul>
-Every one of these gaps has a concrete next step on the roadmap (section 6). The method and every number can be re-run with <code>npm run eval</code>.</div>
+Every one of these gaps has a concrete next step on the roadmap (section 9). The method and every number can be re-run with <code>npm run eval</code>.</div>
 
 <h3>Other improvements since Round 2</h3>
 <table>
@@ -390,7 +448,7 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
 </table>
 
 <!-- ============ ARCHITECTURE ============ -->
-<h2 class="page-break">4. Technical architecture and implementation</h2>
+<h2>5. Technical architecture and implementation</h2>
 <figure>
 <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="d" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#475569"/></marker></defs>
@@ -450,18 +508,18 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
 </table>
 
 <!-- ============ TESTING ============ -->
-<h2>5. Testing details</h2>
+<h2>6. Testing details</h2>
 <p>All results below were run on 19 December 2026 on the final code. Every line can be re-run with the command next to it.</p>
 <table>
   <thead><tr><th style="width:26%">Kind</th><th style="width:24%">Command</th><th>Result</th></tr></thead>
   <tbody>
-    <tr><td>Unit and integration</td><td><code>npm test</code></td><td>162 tests in 29 files, all passing</td></tr>
+    <tr><td>Unit and integration</td><td><code>npm test</code></td><td>163 tests in 29 files, all passing</td></tr>
     <tr><td>Coverage of <code>lib/</code></td><td><code>npm run test:coverage</code></td><td>97.7% of lines (CI fails below 90%), 86.7% of branches</td></tr>
     <tr><td>End-to-end, desktop 1440 px and phone 390 px</td><td><code>npm run test:e2e</code></td><td>22 tests × 2 sizes = 44 runs, passing in CI on every merge to <code>main</code></td></tr>
     <tr><td>Accessibility</td><td>inside the e2e run</td><td>axe (WCAG 2.1 A/AA) on the review page, client page, scope check and Compare, in both themes: no violations reported</td></tr>
     <tr><td>Live-site reliability</td><td><code>node eval/live-reliability.mjs</code></td><td>25 of 25 checks passed on the live site, plus double-click, offline and refresh checked by hand</td></tr>
     <tr><td>Security</td><td><code>docs/security-audit.md</code></td><td>30-point audit: 17 pass, 13 don't apply (no accounts, cookies or uploads). Every gap it found was fixed, except one accepted by design</td></tr>
-    <tr><td>Benchmark (rules / AI)</td><td><code>npm run eval</code>, <code>eval:hybrid</code></td><td>99.7% / 95.0%, 0 invented quotes (section 3)</td></tr>
+    <tr><td>Benchmark (rules / AI)</td><td><code>npm run eval</code>, <code>eval:hybrid</code></td><td>99.7% / 95.0%, 0 invented quotes (section 4)</td></tr>
     <tr><td>Scope check</td><td><code>npm run eval:scope</code></td><td>90% of messages fully right, 0 invented quotes</td></tr>
   </tbody>
 </table>
@@ -500,7 +558,57 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
 <div class="callout warn"><b>Not tested, and why we say so.</b> The live Supabase, Gemini and Redis services are mocked in CI; the AI path is measured separately against the live site. Only Chromium is tested. Phone width is covered by tests and an accessibility scan, but nobody has done a full screen-reader session by hand. <b>The usability test with 5 freelancers (time to first questions, 1–5 rating) was planned but not run in this round;</b> the script is ready in <code>research/kit.md</code>, and it is the first step of our roadmap.</div>
 
 <!-- ============ ROADMAP ============ -->
-<h2>6. Product roadmap</h2>
+<h2 class="page-break">7. Expected impact</h2>
+<p>We haven't measured impact with real users yet, so this section says what we expect and how we will check it. None of these numbers are results.</p>
+<table>
+  <thead><tr><th style="width:24%">For whom</th><th>What we expect to change</th><th style="width:32%">How we'll know</th></tr></thead>
+  <tbody>
+    <tr><td>Freelance builders</td><td>Quotes based on what the client actually said, not guesses. The questions to send are ready in under a minute instead of being written from scratch.</td><td>Time from pasted message to questions sent, in the usability test (roadmap item 5).</td></tr>
+    <tr><td>Builders, after the deal</td><td>Scope creep is caught when it arrives, with the client's own words and a polite change request, so extra work gets paid for.</td><td>How often the scope check flags something in real follow-up messages, and how often the change request is sent.</td></tr>
+    <tr><td>Clients</td><td>Fewer rounds of questions, a clear list of what they agreed to, and no surprise bills.</td><td>Share of client links answered and approved; questions left open at approval.</td></tr>
+    <tr><td>Indian users in general</td><td>A tool that reads the way people here actually write, including Hinglish, instead of only tidy English.</td><td>Accuracy on Hinglish and Indian-English requests, reported separately (section 4).</td></tr>
+  </tbody>
+</table>
+<p><b>Why it matters.</b> Unclear requirements are one of the most common reasons projects go wrong. PMI's <i>Pulse of the Profession</i> surveys report scope creep on about half of projects and name poor requirements as a leading cause of failure. Fixing a misunderstanding before work starts is far cheaper than fixing it later. BriefReady moves that check to the cheapest moment: before the quote. It is free to use, needs no sign-in, and keeps working with no AI at all, so cost isn't a barrier for a student freelancer.</p>
+
+<h2>8. Development plan across the three rounds</h2>
+<figure class="avoid">
+<svg viewBox="0 0 880 175" xmlns="http://www.w3.org/2000/svg">
+  <line x1="40" y1="40" x2="840" y2="40" stroke="#cbd5e1" stroke-width="3"/>
+  <g font-size="11">
+    <circle cx="150" cy="40" r="10" fill="#94a3b8"/><text x="150" y="20" text-anchor="middle" font-weight="700" fill="#0f172a">Round 1: proposal</text>
+    <text x="150" y="70" text-anchor="middle" fill="#334155">Idea, roles, stack, design</text><text x="150" y="86" text-anchor="middle" fill="#64748b" font-size="10">Figma: tokens and 11 screens</text><text x="150" y="101" text-anchor="middle" fill="#64748b" font-size="10">a plan for each round</text>
+    <circle cx="440" cy="40" r="10" fill="#0f766e"/><text x="440" y="20" text-anchor="middle" font-weight="700" fill="#0f172a">Round 2: working product</text>
+    <text x="440" y="70" text-anchor="middle" fill="#334155">10–13 Dec · 158 commits</text><text x="440" y="86" text-anchor="middle" fill="#64748b" font-size="10">rules engine, Gemini + code checks,</text><text x="440" y="101" text-anchor="middle" fill="#64748b" font-size="10">score, questions, Answer Merge, live site</text>
+    <circle cx="730" cy="40" r="10" fill="#7c3aed"/><text x="730" y="20" text-anchor="middle" font-weight="700" fill="#0f172a">Round 3: finished product</text>
+    <text x="730" y="70" text-anchor="middle" fill="#334155">15–19 Dec · 29 pull requests</text><text x="730" y="86" text-anchor="middle" fill="#64748b" font-size="10">client link, scope check, benchmark,</text><text x="730" y="101" text-anchor="middle" fill="#64748b" font-size="10">reliability, security, docs</text>
+  </g>
+  <rect x="40" y="125" width="800" height="38" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="440" y="149" text-anchor="middle" font-size="11" fill="#334155">Each round builds on working code from the last one. Nothing was thrown away and rewritten.</text>
+</svg>
+<figcaption>Figure B. Commit counts are from the repository's history on <code>main</code>.</figcaption>
+</figure>
+<table>
+  <thead><tr><th style="width:14%">Round</th><th style="width:30%">Goal</th><th>What we did</th></tr></thead>
+  <tbody>
+    <tr><td><b>Round 1</b></td><td>Prove the idea is worth building and plan it</td><td>Defined the problem and the 10-field checklist, chose the stack (Next.js, an LLM with code checks, Supabase, Upstash), split the roles, designed 11 screens in Figma, and planned what each round would deliver.</td></tr>
+    <tr><td><b>Round 2</b></td><td>A working product a judge can use</td><td>Built the rules engine first, so it works with no AI, then added Gemini behind the same code checks. Added the Clarity Score, ranked questions, editing, Answer Merge and rate limiting, and deployed it live. Measured it on 12 test requests and ran desk research on 17 real job posts.</td></tr>
+    <tr><td><b>Round 3</b></td><td>A finished product that holds up without us</td><td>Delivered the three improvements named at Round 2 (section 4). Ran the reliability checks on the live site, did a security audit, added Hinglish support and the usability fixes, and wrote the documentation.</td></tr>
+  </tbody>
+</table>
+<h3>What changed from the plan, and why</h3>
+<table>
+  <thead><tr><th style="width:38%">Change</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Google Gemini instead of the Claude API planned in Round 1</td><td>Gemini's free tier keeps the live app free to run; the code checks are the same whichever model is used.</td></tr>
+    <tr><td>Rules engine built before the AI</td><td>The product had to work for a judge even with no API credits or during an outage.</td></tr>
+    <tr><td>Desk research instead of a survey and interviews</td><td>Real data in the time we had: 17 public job posts, each cited.</td></tr>
+    <tr><td>Answer Merge moved from Round 3 to Round 2</td><td>It closes the loop the product is for, so it was worth building early. In Round 3 it became the client link.</td></tr>
+    <tr><td>Benchmark: 30 requests, one labeller (plan: 50, two labellers)</td><td>We took our own fallback rather than drop it; the gaps are on the roadmap (section 9).</td></tr>
+  </tbody>
+</table>
+
+<h2>9. Product roadmap: where it goes after the event</h2>
 <p>We ordered this by evidence, not by what would be fun to build. The first month is about making our own numbers trustworthy. There's no point adding features on top of accuracy figures nobody else has checked.</p>
 
 <figure class="avoid">
@@ -536,7 +644,7 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
 </table>
 
 <!-- ============ TEAM ============ -->
-<h2>7. Team: roles and what each person built</h2>
+<h2>10. Team: roles and what each person built</h2>
 <p>The table below is based on the repository's history (commits and pull requests on <code>main</code>) and on the roles in our Round 3 plan. Where a member's work happened outside the repository, they describe it in their own words.</p>
 <table>
   <thead><tr><th style="width:20%">Member</th><th style="width:18%">Role</th><th>What they built or did</th></tr></thead>
@@ -551,9 +659,24 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
 </table>
 
 <!-- ============ DISCLOSURE ============ -->
-<h2>8. Tools, AI and templates used (disclosure)</h2>
+
+<h3>In our own words: role and the part each of us built</h3>
+<p>These are the two lines each member's certificate prints. Each person writes their own.</p>
+<table>
+  <thead><tr><th style="width:22%">Member</th><th>Role and the part I built, in my own words</th></tr></thead>
+  <tbody>
+    <tr><td><b>Jeevan M</b></td><td><span class="fill">[Jeevan: two lines in your own words]</span></td></tr>
+    <tr><td><b>Thejas Bhat</b></td><td><span class="fill">[Thejas: two lines in your own words]</span></td></tr>
+    <tr><td><b>Manish Deshpande</b></td><td><span class="fill">[Manish: two lines in your own words]</span></td></tr>
+    <tr><td><b>Shrikrishna Hegde</b></td><td><span class="fill">[Shrikrishna: two lines in your own words]</span></td></tr>
+    <tr><td><b>Hunain Baig M</b></td><td><span class="fill">[Hunain: two lines in your own words]</span></td></tr>
+    <tr><td><b>Megharaj HM</b></td><td><span class="fill">[Megharaj: two lines in your own words]</span></td></tr>
+  </tbody>
+</table>
+
+<h2>11. Tools, AI and templates used (disclosure)</h2>
 <ul>
-  <li><b>Claude Code (Anthropic), AI coding assistant.</b> Used by Jeevan throughout. Of the 35 non-merge commits since our Round 3 plan, 30 carry a Claude Code co-author line. It wrote most of the Round 3 code, tests and documentation, took the screenshots in this document and helped draft it. The team reviewed its work, and everything passes CI.</li>
+  <li><b>Claude Code (Anthropic), AI coding assistant.</b> Used by Jeevan throughout. Of the 39 non-merge commits since our Round 3 plan (this document's included), 34 carry a Claude Code co-author line. It wrote most of the Round 3 code, tests and documentation, took the screenshots in this document and helped draft it. The team reviewed its work, and everything passes CI.</li>
   <li><b>GitHub Copilot.</b> Pull request #80, which fixed a failing CI job, was opened from a <code>copilot/</code> branch by GitHub Copilot.</li>
   <li><b>Google Gemini</b> is the AI model inside the product (<code>gemini-3.5-flash-lite</code> on the live site, with a backup model).</li>
   <li><b>Other AI tools used by teammates:</b> OpenAI Codex, Google Antigravity and Claude (Anthropic), plus a few other AI assistants for smaller tasks such as debugging, research and drafting. Everything they produced went through the same pull requests and CI as the rest of the code.</li>
@@ -561,7 +684,7 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
   <li><b>Open-source libraries:</b> Next.js, React, Tailwind CSS, Zod, Vitest, Playwright, axe-core, Google Gen AI SDK, Supabase and Upstash clients, Lucide icon shapes (ISC). Fonts under the SIL Open Font License.</li>
 </ul>
 
-<h2>9. Known limits, declared</h2>
+<h2>12. Known limits, declared</h2>
 <ul>
   <li>Benchmark and scope-check figures are self-checks (one labeller, set used for tuning, no recorded sources).</li>
   <li>The usability test with freelancers wasn't run this round.</li>
