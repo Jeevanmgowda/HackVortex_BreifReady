@@ -106,19 +106,14 @@ The app also has `GET /api/health`, which reports whether the app and the AI are
 | `eval/` | Labelled test requests, eval scripts and the latest results |
 | `research/` | Desk research on 17 public job posts |
 | `supabase/` | Database schema |
-| `docs/` | Architecture, phase gates and the Round 3 plan |
+| `docs/` | Architecture, testing, roadmap, phase gates and the Round 3 plan |
 | `submission/` | Hackathon submission text |
 
 ## Roadmap
 
-Next, in order:
+Next: make the benchmark and scope-check numbers independent (sources, a second labeller, a held-out set, software requests), then run the usability test with 5 freelancers. After that: safer client links, faster intake from email and marketplaces, agency features, more project types and accounts. Each item, why it is next and how we will know it worked: [docs/roadmap.md](docs/roadmap.md).
 
-1. **Make the benchmark independent.** Give every request in `eval/corpus/real.json` a source (a link, or "shared with permission"), have a second person label all 30, and record where they agree. Add 20 new requests, including Hinglish ones not used for tuning, and report them separately. Run the AI path (`eval:hybrid`) on the same set.
-2. **Software requests in the benchmark.** All 30 current entries are websites. Add software and web-app requests, and report results by project type.
-3. **More Hinglish and Indian-English phrasing.** Add the phrases the benchmark misses to the rules and vague-word list, re-running the benchmark each time.
-4. **Brief history.** After the client answers, show what changed, for example Missing becoming Confirmed, with the client's words.
-5. **Works offline.** Once installed, the rules engine runs without a connection.
-6. **Accounts, after the hackathon.** Save briefs across devices. The app stays usable without sign-in.
+Testing details and the latest results: [docs/testing.md](docs/testing.md).
 
 ## Team
 
