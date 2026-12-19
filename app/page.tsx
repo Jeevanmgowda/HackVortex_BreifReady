@@ -599,6 +599,39 @@ export default function Home() {
     }
   }
 
+  // Shared by pasted answers and answers that arrive through the client link.
+  function applyMerged(prevResult: ReviewResponse, nextResult: ReviewResponse, answersText: string) {
+    const summary = computeMergeSummary(prevResult, nextResult);
+    setResult(nextResult);
+    setMergedAnswers(answersText);
+    setMergeSummary(summary);
+    setCheckedFields((prev) => {
+      const next = { ...prev };
+      for (const row of nextResult.checklist) {
+        if (row.status === "confirmed" && !(row.field in next)) {
+          next[row.field] = true;
+        } else if (row.status === "confirmed") {
+          const prevRow = prevResult.checklist.find(
+            (p) => p.field === row.field,
+          );
+          if (prevRow && prevRow.status !== "confirmed") {
+            next[row.field] = true;
+          }
+        }
+      }
+      return next;
+    });
+  }
+
+  // The client answered through the link: update the score, items and questions as if the answers were pasted.
+  function applyClientAnswers(nextResult: ReviewResponse, answersText: string) {
+    if (!result) return;
+    applyMerged(result, nextResult, answersText);
+    announce("Client answers added to the review");
+    setToast("Client answers added to the review");
+    setTimeout(() => setToast(""), 2500);
+  }
+
   async function handleUpdateReviewWithAnswers(e: React.FormEvent) {
     e.preventDefault();
     if (!result) return;
@@ -625,26 +658,7 @@ export default function Home() {
         projectType: prevResult.projectType,
       });
 
-      const summary = computeMergeSummary(prevResult, nextResult);
-      setResult(nextResult);
-      setMergedAnswers(answersText);
-      setMergeSummary(summary);
-      setCheckedFields((prev) => {
-        const next = { ...prev };
-        for (const row of nextResult.checklist) {
-          if (row.status === "confirmed" && !(row.field in next)) {
-            next[row.field] = true;
-          } else if (row.status === "confirmed") {
-            const prevRow = prevResult.checklist.find(
-              (p) => p.field === row.field,
-            );
-            if (prevRow && prevRow.status !== "confirmed") {
-              next[row.field] = true;
-            }
-          }
-        }
-        return next;
-      });
+      applyMerged(prevResult, nextResult, answersText);
       announce("Review updated");
       requestAnimationFrame(() => {
         mergeSummaryRef.current?.focus();
@@ -1909,7 +1923,7 @@ export default function Home() {
                     )}
 
                     {result.questions.length > 0 ? (
-                      <ClientLinkPanel key={reviewed} text={reviewed} review={result} />
+                      <ClientLinkPanel key={reviewed} text={reviewed} review={result} onAnswers={applyClientAnswers} />
                     ) : (
                       <section className="rounded-2xl border border-line/70 bg-canvas/50 p-4">
                         <ScopeCheck key={reviewed} source={briefSource(result)} heading="After the client agrees: check a new message" />
