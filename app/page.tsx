@@ -25,7 +25,7 @@ import type {
   ReviewResponse,
 } from "@/lib/schema";
 import { checklistFor } from "@/lib/verify";
-import { ClientLinkPanel } from "./ClientLinkPanel";
+import { briefSource, ClientLinkPanel, ScopeCheck } from "./ClientLinkPanel";
 
 type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
@@ -1734,7 +1734,13 @@ export default function Home() {
                       </p>
                     )}
 
-                    {result.questions.length > 0 && <ClientLinkPanel key={reviewed} text={reviewed} review={result} />}
+                    {result.questions.length > 0 ? (
+                      <ClientLinkPanel key={reviewed} text={reviewed} review={result} />
+                    ) : (
+                      <section className="rounded-2xl border border-line/70 bg-canvas/50 p-4">
+                        <ScopeCheck key={reviewed} source={briefSource(result)} heading="After the client agrees: check a new message" />
+                      </section>
+                    )}
 
                     {/* Phase 2: Answer Merge input */}
                     <form

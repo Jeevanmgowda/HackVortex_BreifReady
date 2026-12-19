@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "note": "Scope-change test set (Round 3, improvement 2). Written before the scope-check code, and frozen: do not edit labels to match the tool. Labelled by the same person who wrote the code, so it needs a second labeller from the team.",
+  "rules": [
+    "Each brief is the approved brief: its Confirmed fields and the client's words for each.",
+    "Label each follow-up message with the requests in it, one per field, as {field, kind}.",
+    "New: a request for something the approved brief does not have (a field that is not Confirmed, or a feature not in the agreed features).",
+    "Changed: a different value for a Confirmed field (pages, budget, deadline, revisions: a different number or date; other fields: a different choice).",
+    "Not a request: thanks, approval, questions about the plan, and restating an agreed value (same number or date, in any wording).",
+    "Requests outside the 10 fields (a blog, a Hindi version, an admin panel) take the closest field; a flag under 'other' counts for any field of the same kind."
+  ],
+  "briefs": [
+    {
+      "id": "bakery",
+      "projectType": "website",
+      "confirmed": {
+        "scope": "build a website",
+        "pages": "5 pages: home, menu, about, gallery and contact",
+        "features": "Online ordering form",
+        "content_owner": "We will send the photos and menu text",
+        "design_refs": "Use the style of our existing logo",
+        "deadline": "Ready by 20 May",
+        "budget": "Budget Rs 25,000",
+        "hosting": "We already have hosting on Hostinger",
+        "revisions": "Two rounds of revisions"
+      }
+    },
+    {
+      "id": "clinic",
+      "projectType": "software",
+      "confirmed": {
+        "scope": "build a web app",
+        "features": "a web app for our clinic with appointment booking and login for patients",
+        "content_owner": "We will provide the content",
+        "deadline": "Deadline: 15 July",
+        "budget": "Budget ₹80,000",
+        "revisions": "Three rounds of revisions",
+        "done_criteria": "Done means patients can book and get a confirmation"
+      }
+    },
+    {
+      "id": "yoga",
+      "projectType": "website",
+      "confirmed": {
+        "scope": "landing page",
+        "pages": "3 pages",
+        "features": "Registration form for batches",
+        "content_owner": "I will give the text and photos",
+        "deadline": "Within 3 weeks",
+        "budget": "Budget 15k rupees",
+        "hosting": "Domain already bought on GoDaddy"
+      }
+    },
+    {
+      "id": "inventory",
+      "projectType": "software",
+      "confirmed": {
+        "scope": "need a dashboard",
+        "features": "a dashboard for stock tracking with login and upload of excel files",
+        "content_owner": "We will share the content and details",
+        "deadline": "Live by 1 August",
+        "budget": "Budget $3,000",
+        "hosting": "We use AWS",
+        "revisions": "Two revision rounds"
+      }
+    },
+    {
+      "id": "ngo",
+      "projectType": "website",
+      "confirmed": {
+        "scope": "website",
+        "pages": "4 pages",
+        "features": "Donations ka option chahiye",
+        "content_owner": "We will send the photos and content",
+        "deadline": "Launch by 10 June",
+        "budget": "Budget Rs 20,000",
+        "hosting": "Hosting on Hostinger"
+      }
+    }
+  ],
+  "messages": [
+    { "id": "s01", "brief": "bakery", "style": "standard", "message": "Thanks, the plan looks good. See you on Monday.", "expected": [] },
+    { "id": "s02", "brief": "bakery", "style": "standard", "message": "Can you also add online payments with UPI on the order form?", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s03", "brief": "bakery", "style": "casual", "message": "One more thing, we need 2 more pages for catering and franchise.", "expected": [{ "field": "pages", "kind": "changed" }] },
+    { "id": "s04", "brief": "bakery", "style": "hinglish", "message": "Bhai deadline thoda aage kar do, 5 June tak chalega?", "expected": [{ "field": "deadline", "kind": "changed" }] },
+    { "id": "s05", "brief": "bakery", "style": "standard", "message": "Please have it ready by 30 May instead.", "expected": [{ "field": "deadline", "kind": "changed" }] },
+    { "id": "s06", "brief": "bakery", "style": "casual", "message": "Photos bhejta hoon kal, and the budget is still Rs 25,000 right?", "expected": [] },
+
+    { "id": "s07", "brief": "clinic", "style": "standard", "message": "Great, approved from our side. When do you start?", "expected": [] },
+    { "id": "s08", "brief": "clinic", "style": "standard", "message": "We also need a WhatsApp reminder sent to patients before each appointment.", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s09", "brief": "clinic", "style": "standard", "message": "Can we add online payments for consultation fees?", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s10", "brief": "clinic", "style": "casual", "message": "Sir budget thoda kam karo, ₹60,000 max.", "expected": [{ "field": "budget", "kind": "changed" }] },
+    { "id": "s11", "brief": "clinic", "style": "standard", "message": "Doctors also want an admin panel to see reports.", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s12", "brief": "clinic", "style": "hinglish", "message": "Login ke saath OTP bhi chahiye, aur deadline 15 July hi rahegi.", "expected": [{ "field": "features", "kind": "new" }] },
+
+    { "id": "s13", "brief": "yoga", "style": "standard", "message": "Thank you! Will share the photos by Friday.", "expected": [] },
+    { "id": "s14", "brief": "yoga", "style": "casual", "message": "Can you also add a blog where I post yoga tips?", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s15", "brief": "yoga", "style": "standard", "message": "Make it 5 pages instead of 3.", "expected": [{ "field": "pages", "kind": "changed" }] },
+    { "id": "s16", "brief": "yoga", "style": "hinglish", "message": "Payment gateway bhi lagana hai for monthly fees.", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s17", "brief": "yoga", "style": "standard", "message": "We need it within 2 weeks now, not 3.", "expected": [{ "field": "deadline", "kind": "changed" }] },
+    { "id": "s18", "brief": "yoga", "style": "casual", "message": "Ok noted, 15k budget is fine.", "expected": [] },
+
+    { "id": "s19", "brief": "inventory", "style": "standard", "message": "Looks good. Please go ahead.", "expected": [] },
+    { "id": "s20", "brief": "inventory", "style": "standard", "message": "We also need an e-commerce checkout so customers can order directly.", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s21", "brief": "inventory", "style": "standard", "message": "Budget is now $4,500 since we added more users.", "expected": [{ "field": "budget", "kind": "changed" }] },
+    { "id": "s22", "brief": "inventory", "style": "standard", "message": "Can we push the go-live to 15 August?", "expected": [{ "field": "deadline", "kind": "changed" }] },
+    { "id": "s23", "brief": "inventory", "style": "casual", "message": "Also add one more role for the warehouse staff, along with login.", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s24", "brief": "inventory", "style": "hinglish", "message": "Hosting AWS pe hi rahega, koi change nahi.", "expected": [] },
+
+    { "id": "s25", "brief": "ngo", "style": "hinglish", "message": "Thank you ji, sab theek hai.", "expected": [] },
+    { "id": "s26", "brief": "ngo", "style": "hinglish", "message": "Volunteer registration form bhi add karna hai.", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s27", "brief": "ngo", "style": "casual", "message": "Budget Rs 20,000 hi hai, no change.", "expected": [] },
+    { "id": "s28", "brief": "ngo", "style": "casual", "message": "Can you also make a Hindi version of the whole site?", "expected": [{ "field": "features", "kind": "new" }] },
+    { "id": "s29", "brief": "ngo", "style": "hinglish", "message": "Launch 10 June se 25 June kar do please.", "expected": [{ "field": "deadline", "kind": "changed" }] },
+    { "id": "s30", "brief": "ngo", "style": "standard", "message": "Please add 2 more pages: Events and Gallery, and move the launch to 30 June.", "expected": [{ "field": "pages", "kind": "changed" }, { "field": "deadline", "kind": "changed" }] }
+  ]
+}
