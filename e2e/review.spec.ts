@@ -202,3 +202,19 @@ test("a message shared from another app lands in the text box", async ({ page, r
   await page.reload();
   await expect(page.getByTestId("paste-textarea")).not.toHaveValue(/Bhai gym/);
 });
+
+test("the opening logo plays once per tab and never blocks clicks", async ({ page }) => {
+  const splash = page.locator(".splash");
+  await expect(splash).toHaveCSS("pointer-events", "none");
+  await page.getByTestId("sample-option-sample_hinglish").click(); // works while the logo is still on screen
+  await expect(splash).toBeHidden({ timeout: 3000 });
+  await page.reload();
+  await expect(splash).toHaveCSS("display", "none");
+});
+
+test.describe("with reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("the opening logo is skipped", async ({ page }) => {
+    await expect(page.locator(".splash")).toHaveCSS("display", "none");
+  });
+});

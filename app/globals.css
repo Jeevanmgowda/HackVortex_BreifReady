@@ -100,10 +100,25 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 html { scroll-padding-bottom: 6rem; }
 button, summary, a { touch-action: manipulation; }
 
+/* Opening logo (app/Splash.tsx): about 1.1 s, never blocks clicks */
+.splash {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  background: var(--color-canvas); pointer-events: none;
+  animation: splash-out 0.3s ease-in 0.85s forwards;
+}
+.splash-logo { width: 72px; height: 72px; animation: splash-in 0.35s cubic-bezier(.2,.8,.2,1.2) both; }
+.splash-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: splash-draw 0.25s ease-out forwards; }
+@keyframes splash-in { from { opacity: 0; transform: scale(.8); } }
+@keyframes splash-draw { to { stroke-dashoffset: 0; } }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+[data-splash="off"] .splash { display: none; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .splash { display: none; } }
 
 /* Save as PDF / print: switch back to dark text on white paper */
 @media print {
+  .splash { display: none !important; }
   :root {
     --color-primary: #5b21b6;
     --color-link: #5b21b6;
