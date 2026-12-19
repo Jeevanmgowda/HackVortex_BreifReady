@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { MAX_ANSWER, type PublicBrief } from "@/lib/briefLink";
+import { formatRateLimitError } from "@/lib/rateLimit";
 import type { Field } from "@/lib/schema";
+import { checklistFor } from "@/lib/verify";
 
 type State = { kind: "loading" } | { kind: "gone"; message: string } | { kind: "ready"; brief: PublicBrief };
 
@@ -20,6 +22,9 @@ async function call(url: string, init?: RequestInit): Promise<{ ok: true; brief:
     const res = await fetch(url, { ...init, headers: { "content-type": "application/json" }, cache: "no-store" });
     const json = await res.json().catch(() => ({}));
     if (res.ok) return { ok: true, brief: json as PublicBrief };
+    if (res.status === 429) {
+      return { ok: false, status: 429, message: formatRateLimitError(res.headers.get("Retry-After")).message };
+    }
     return { ok: false, status: res.status, message: json.message ?? "Something went wrong. Try again." };
   } catch {
     return { ok: false, status: 0, message: "Couldn't reach BriefReady. Check your connection and try again." };
@@ -34,11 +39,17 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
-    void call(api).then((r) =>
-      setState(r.ok ? { kind: "ready", brief: r.brief } : { kind: "gone", message: r.status === 404 ? "" : r.message }),
-    );
+    let cancelled = false;
+    void call(api).then((r) => {
+      if (cancelled) return;
+      setState(r.ok ? { kind: "ready", brief: r.brief } : { kind: "gone", message: r.status === 404 ? "" : r.message });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [api]);
 
   function apply(r: Awaited<ReturnType<typeof call>>, success: string) {
@@ -55,30 +66,49 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
 
   async function sendAnswers(e: React.FormEvent) {
     e.preventDefault();
+    if (inFlightRef.current) return;
     const answers = Object.entries(drafts)
       .map(([field, answer]) => ({ field, answer: (answer ?? "").trim() }))
       .filter((a) => a.answer);
     if (!answers.length) return setError("Write at least one answer first.");
+    inFlightRef.current = true;
     setBusy(true);
-    const r = await call(`${api}/answers`, { method: "POST", body: JSON.stringify({ answers }) });
-    setBusy(false);
-    if (r.ok) setDrafts({});
-    apply(r, `Thanks, ${answers.length === 1 ? "your answer was" : `${answers.length} answers were`} added to the brief.`);
+    try {
+      const r = await call(`${api}/answers`, { method: "POST", body: JSON.stringify({ answers }) });
+      if (r.ok) setDrafts({});
+      apply(r, `Thanks, ${answers.length === 1 ? "your answer was" : `${answers.length} answers were`} added to the brief.`);
+    } finally {
+      inFlightRef.current = false;
+      setBusy(false);
+    }
   }
 
   async function approve() {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setBusy(true);
-    apply(await call(`${api}/approve`, { method: "POST" }), "Brief approved. Your freelancer can see it now.");
-    setBusy(false);
+    try {
+      apply(await call(`${api}/approve`, { method: "POST" }), "Brief approved. Your freelancer can see it now.");
+    } finally {
+      inFlightRef.current = false;
+      setBusy(false);
+    }
   }
 
   async function remove() {
+    if (inFlightRef.current) return;
     if (!window.confirm("Delete this brief and all your answers? This can't be undone.")) return;
+    inFlightRef.current = true;
     setBusy(true);
-    const r = await fetch(api, { method: "DELETE" }).catch(() => null);
-    setBusy(false);
-    if (r && (r.status === 204 || r.status === 404)) setState({ kind: "gone", message: "The brief and your answers were deleted." });
-    else setError("Couldn't delete the brief. Try again.");
+    try {
+      const r = await fetch(api, { method: "DELETE" }).catch(() => null);
+      if (r && (r.status === 204 || r.status === 404)) setState({ kind: "gone", message: "The brief and your answers were deleted." });
+      else if (r?.status === 429) setError(formatRateLimitError(r.headers.get("Retry-After")).message);
+      else setError("Couldn't delete the brief. Try again.");
+    } finally {
+      inFlightRef.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -98,7 +128,7 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
             <p className="text-muted">Links last 14 days. Ask your freelancer to send a new one if you still need it.</p>
           )}
           {state.message && <p className="text-muted">Nothing from this brief is stored any more.</p>}
-          <Link href="/" className="inline-block text-sm font-semibold text-link underline">What is BriefReady?</Link>
+          <Link href="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-link underline">What is BriefReady?</Link>
         </section>
       )}
 
@@ -122,7 +152,7 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
                   : "You can approve once every question above has an answer."}
               </p>
               <button type="button" data-testid="approve-button" className={primary} disabled={busy || !state.brief.canApprove} onClick={() => void approve()}>
-                Approve brief
+                {busy && state.brief.canApprove ? "Approving..." : "Approve brief"}
               </button>
             </section>
           )}
@@ -137,7 +167,7 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
 
           <p className="text-center text-xs text-muted print:hidden">
             Link valid until {date(state.brief.expiresAt)}. Emails and phone numbers are removed before anything is saved.{" "}
-            <button type="button" data-testid="delete-brief" onClick={() => void remove()} disabled={busy} className="cursor-pointer font-semibold text-bad underline">
+            <button type="button" data-testid="delete-brief" onClick={() => void remove()} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center px-2 font-semibold text-bad underline">
               Delete this brief
             </button>
           </p>
@@ -236,7 +266,7 @@ function Questions({
         );
       })}
       <button type="submit" data-testid="send-answers" className={`${primary} w-full sm:w-auto`} disabled={busy}>
-        Send answers
+        {busy ? "Sending..." : "Send answers"}
       </button>
     </form>
   );
@@ -244,6 +274,7 @@ function Questions({
 
 function Record({ brief }: { brief: PublicBrief }) {
   if (!brief.answers.length) return null;
+  const { byField } = checklistFor(brief.projectType);
   return (
     // Open once approved, so the printed PDF includes every answer and its date.
     <details className={card} data-testid="answer-record" open={Boolean(brief.approvedAt)}>
@@ -251,7 +282,9 @@ function Record({ brief }: { brief: PublicBrief }) {
       <ol className="mt-3 space-y-3">
         {brief.answers.map((a, i) => (
           <li key={i} className="text-sm">
-            <p className="text-muted">{a.question}</p>
+            <p className="text-muted">
+              <span className="font-semibold text-ink">{byField[a.field]?.title ?? a.field}:</span> {a.question}
+            </p>
             <p className="text-ink">
               <q>{a.answer}</q> <span className="text-xs text-muted">· {date(a.at)}</span>
             </p>

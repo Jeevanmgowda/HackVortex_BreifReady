@@ -4,8 +4,13 @@ import { readSettings } from "@/lib/settings";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { reviewWithAnswers, type PublicBrief } from "@/lib/briefLink";
+import { formatRateLimitError } from "@/lib/rateLimit";
 import type { Field, ReviewResponse } from "@/lib/schema";
 import { changeRequest, type ScopeFlag, type ScopeTone } from "@/lib/scopeCheck";
+import { checklistFor } from "@/lib/verify";
+
+const MAX_SCOPE_MESSAGE = 5000;
+const POLL_INTERVAL_MS = 15_000;
 
 const btn =
   "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
@@ -63,31 +68,53 @@ export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: 
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
+  const inFlightRef = useRef(false);
   const draft = flags?.length ? changeRequest(flags, tone) : "";
+  const newFlags = flags ? flags.filter((f) => f.kind === "new") : [];
+  const changedFlags = flags ? flags.filter((f) => f.kind === "changed") : [];
 
   async function check() {
-    setBusy(true);
+    if (inFlightRef.current) return;
     setError("");
     setCopied("");
+    if (!text.trim()) {
+      setError("Paste the client's new message before checking.");
+      return;
+    }
+    if (text.length > MAX_SCOPE_MESSAGE) {
+      setError("This message is over 5,000 characters. Shorten it and try again.");
+      return;
+    }
+
+    inFlightRef.current = true;
+    setBusy(true);
     try {
       const res = await fetch("/api/scope-check", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...source, message: text }),
       });
+      if (res.status === 429) {
+        setError(formatRateLimitError(res.headers.get("Retry-After")).message);
+        return;
+      }
       const json = await res.json().catch(() => ({}));
-      if (res.ok) setFlags(json.flags as ScopeFlag[]);
-      else {
-        setFlags(null);
-        setError(json.message ?? "Couldn't check the message. Try again.");
+      if (res.ok && Array.isArray(json.flags)) {
+        setFlags(json.flags as ScopeFlag[]);
+      } else {
+        // Keep existing results and user input intact on API error.
+        setError(typeof json.message === "string" ? json.message : "Couldn't check the message. Try again.");
       }
     } catch {
       setError("Couldn't reach BriefReady. Check your connection and try again.");
+    } finally {
+      inFlightRef.current = false;
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   async function copy() {
+    if (!draft) return;
     try {
       await navigator.clipboard.writeText(draft);
       setCopied("Change request copied");
@@ -97,64 +124,114 @@ export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: 
   }
 
   return (
-    <div data-testid="scope-check" className="space-y-2">
+    <div data-testid="scope-check" className="space-y-3">
       <h4 className="text-sm font-semibold text-ink">{heading}</h4>
-      <label htmlFor={`${id}-msg`} className="block text-sm text-muted">
-        Paste the client&apos;s next message. BriefReady flags anything new or changed from the approved brief, in their words.
-      </label>
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={`${id}-msg`} className="block text-sm text-muted">
+          Paste the client&apos;s next message after approval. BriefReady flags anything new or changed from the approved brief, in their words.
+        </label>
+        <span
+          data-testid="scope-counter"
+          className={`shrink-0 text-xs ${text.length > MAX_SCOPE_MESSAGE ? "font-semibold text-bad" : "text-muted"}`}
+        >
+          {text.length} / {MAX_SCOPE_MESSAGE}
+        </span>
+      </div>
       <textarea
         id={`${id}-msg`}
         data-testid="scope-message"
         value={text}
-        maxLength={5000}
         rows={3}
-        onChange={(e) => setText(e.target.value)}
-        className="w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-err` : undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (error) setError("");
+        }}
+        className="w-full rounded-xl border border-line bg-surface p-3 text-base leading-relaxed text-ink sm:text-sm"
       />
-      <button type="button" data-testid="scope-submit" className={secondary} disabled={busy || !text.trim()} onClick={() => void check()}>
-        {busy ? "Checking..." : "Check message"}
+      <button
+        type="button"
+        data-testid="scope-submit"
+        className={primary}
+        disabled={busy || text.length > MAX_SCOPE_MESSAGE}
+        onClick={() => void check()}
+      >
+        {busy ? "Checking..." : "Check for scope changes"}
       </button>
-      <div role="status" data-testid="scope-result" className="space-y-2 text-sm">
-        {flags?.length === 0 && <p className="text-ok">No new requests found. This message stays inside the approved brief.</p>}
+      {error && (
+        <p id={`${id}-err`} role="alert" data-testid="scope-error" className="rounded-2xl bg-bad-bg px-3.5 py-2 text-sm text-bad">
+          {error}
+        </p>
+      )}
+      <div role="status" data-testid="scope-result" className="space-y-3 text-sm">
+        {flags?.length === 0 && (
+          <p className="rounded-xl bg-ok-bg px-3.5 py-2.5 text-ok">
+            No new requests found. This message stays inside the approved brief.
+          </p>
+        )}
         {flags && flags.length > 0 && (
           <>
-            <ul className="space-y-1.5">
-              {flags.map((f, i) => (
-                <li key={i} className="rounded-xl border border-line bg-surface p-2.5">
-                  <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.kind === "new" ? "bg-warn-bg text-warn" : "bg-bad-bg text-bad"}`}>
-                    {f.kind === "new" ? "New" : "Changed"}
-                  </span>
-                  <span className="font-semibold text-ink">{f.title}</span>: <q className="text-ink">{f.quote}</q>
-                  {f.agreed && <span className="block text-xs text-muted">Agreed: &ldquo;{f.agreed}&rdquo;</span>}
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="font-semibold text-ink">Change request to send</span>
-              <div role="group" aria-label="Change request tone" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
-                {(["friendly", "formal", "whatsapp"] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    data-testid={`scope-tone-${t}`}
-                    aria-pressed={tone === t}
-                    onClick={() => setTone(t)}
-                    className={`min-h-9 rounded-full px-3 text-xs font-semibold ${tone === t ? "bg-primary text-white" : "text-ink"}`}
-                  >
-                    {{ friendly: "Friendly", formal: "Formal", whatsapp: "WhatsApp" }[t]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <pre data-testid="scope-draft" className="whitespace-pre-wrap rounded-xl border border-line bg-surface p-3 font-sans text-sm text-ink">{draft}</pre>
-            <button type="button" data-testid="scope-copy" className={secondary} onClick={() => void copy()}>
-              Copy change request
-            </button>
-            {copied && <p className="text-ok">{copied}</p>}
+            {newFlags.length > 0 && (
+              <section aria-labelledby={`${id}-new`} data-testid="scope-new-section" className="space-y-1.5">
+                <h5 id={`${id}-new`} className="text-xs font-semibold uppercase tracking-wide text-warn">
+                  New ({newFlags.length})
+                </h5>
+                <ul className="space-y-1.5">
+                  {newFlags.map((f, i) => (
+                    <li key={`${f.field}-${i}`} className="rounded-xl border border-line bg-surface p-2.5">
+                      <span className="mr-2 rounded-full bg-warn-bg px-2 py-0.5 text-xs font-semibold text-warn">New</span>
+                      <span className="font-semibold text-ink">{f.title}</span>: <q className="text-ink">{f.quote}</q>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {changedFlags.length > 0 && (
+              <section aria-labelledby={`${id}-changed`} data-testid="scope-changed-section" className="space-y-1.5">
+                <h5 id={`${id}-changed`} className="text-xs font-semibold uppercase tracking-wide text-bad">
+                  Changed ({changedFlags.length})
+                </h5>
+                <ul className="space-y-1.5">
+                  {changedFlags.map((f, i) => (
+                    <li key={`${f.field}-${i}`} className="rounded-xl border border-line bg-surface p-2.5">
+                      <span className="mr-2 rounded-full bg-bad-bg px-2 py-0.5 text-xs font-semibold text-bad">Changed</span>
+                      <span className="font-semibold text-ink">{f.title}</span>: <q className="text-ink">{f.quote}</q>
+                      {f.agreed && <span className="mt-1 block text-xs text-muted">Agreed: &ldquo;{f.agreed}&rdquo;</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {draft && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="font-semibold text-ink">Change request to send</span>
+                  <div role="group" aria-label="Change request tone" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
+                    {(["friendly", "formal", "whatsapp"] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        data-testid={`scope-tone-${t}`}
+                        aria-pressed={tone === t}
+                        onClick={() => setTone(t)}
+                        className={`min-h-11 cursor-pointer rounded-full px-3 text-xs font-semibold ${tone === t ? "bg-primary text-white" : "text-ink"}`}
+                      >
+                        {{ friendly: "Friendly", formal: "Formal", whatsapp: "WhatsApp" }[t]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <pre data-testid="scope-draft" className="whitespace-pre-wrap rounded-xl border border-line bg-surface p-3 font-sans text-sm text-ink">{draft}</pre>
+                <button type="button" data-testid="scope-copy" className={secondary} onClick={() => void copy()}>
+                  Copy change request
+                </button>
+                {copied && <p className="text-ok">{copied}</p>}
+              </>
+            )}
           </>
         )}
       </div>
-      {error && <p role="alert" className="text-sm text-bad">{error}</p>}
     </div>
   );
 }
@@ -164,94 +241,198 @@ export function ClientLinkPanel({
   text,
   review,
   onAnswers,
+  onApproved,
 }: {
   text: string;
   review: ReviewResponse;
   /** Called with the review updated by the client's answers, each time new ones arrive. */
-  onAnswers?: (updated: ReviewResponse, answersText: string) => void;
+  onAnswers?: (updated: ReviewResponse, answersText: string, silentToast?: boolean) => void;
+  /** Called when a pending link transitions to approved during live polling or manual refresh. */
+  onApproved?: () => void;
 }) {
   // The review as it was when this link was made: answers are always merged onto it, never onto an already-updated one.
   const [base] = useState(review);
   const applied = useRef(0);
+  const createInFlightRef = useRef(false);
+  const refreshInFlightRef = useRef(false);
+  const deleteInFlightRef = useRef(false);
+  const suppressNextAnswersToastRef = useRef(false);
+  const statusRef = useRef<PublicBrief | null>(null);
+  const onApprovedRef = useRef(onApproved);
+  useEffect(() => {
+    onApprovedRef.current = onApproved;
+  }, [onApproved]);
   const [consent, setConsent] = useState(false);
   const [link, setLinkState] = useState(() => savedLink(text));
   const setLink = (l: Omit<SavedLink, "text"> | null) => {
     setLinkState(l);
     storeLink(l && { text, ...l });
   };
-  const [status, setStatus] = useState<PublicBrief | null>(null);
+  const [status, setStatusState] = useState<PublicBrief | null>(null);
+  const setStatus = (next: PublicBrief | null) => {
+    statusRef.current = next;
+    setStatusState(next);
+  };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const { byField } = checklistFor(review.projectType);
+
+  const applyFetchedStatusRef = useRef((next: PublicBrief) => {
+    const prev = statusRef.current;
+    const transitionedToApproved = prev !== null && !prev.approvedAt && Boolean(next.approvedAt);
+    statusRef.current = next;
+    setStatusState(next);
+    setError("");
+    if (transitionedToApproved) {
+      suppressNextAnswersToastRef.current = true;
+      setMessage("Client approved the brief");
+      onApprovedRef.current?.();
+    }
+  });
+
+  const applyFetchedStatus = (next: PublicBrief) => applyFetchedStatusRef.current(next);
 
   async function create() {
+    if (createInFlightRef.current) return;
+    createInFlightRef.current = true;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       const res = await fetch("/api/briefs", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ text, review, consent }),
       });
+      if (res.status === 429) {
+        setError(formatRateLimitError(res.headers.get("Retry-After")).message);
+        return;
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) setError(json.message ?? "Couldn't create the link. Try again.");
-      else setLink({ id: json.id, url: `${window.location.origin}${json.path}`, expiresAt: json.expiresAt });
+      if (!res.ok) {
+        setError(json.message ?? "Couldn't create the link. Try again.");
+      } else {
+        setLink({ id: json.id, url: `${window.location.origin}${json.path}`, expiresAt: json.expiresAt });
+        setMessage("Client link created. Share it or copy the link below.");
+      }
     } catch {
       setError("Couldn't reach BriefReady. Check your connection and try again.");
+    } finally {
+      createInFlightRef.current = false;
+      setBusy(false);
     }
-    setBusy(false);
+  }
+
+  async function copyLink() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setMessage("Link copied");
+    } catch {
+      setMessage("Select the link and copy it by hand.");
+    }
   }
 
   async function refresh() {
-    if (!link) return;
+    if (!link || refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     setBusy(true);
-    const res = await fetch(`/api/briefs/${link.id}`, { cache: "no-store" }).catch(() => null);
-    setBusy(false);
-    if (res?.ok) {
-      setStatus((await res.json()) as PublicBrief);
-      setError("");
-    } else if (res?.status === 404) {
-      setLink(null);
-      setStatus(null);
-      setError("The link expired or was deleted. Create a new one if you need it.");
-    } else setError("Couldn't check the link. Try again.");
+    try {
+      const res = await fetch(`/api/briefs/${link.id}`, { cache: "no-store" }).catch(() => null);
+      if (res?.ok) {
+        applyFetchedStatus((await res.json()) as PublicBrief);
+      } else if (res?.status === 404) {
+        setLink(null);
+        setStatus(null);
+        setError("The link expired or was deleted. Create a new one if you need it.");
+      } else if (res?.status === 429) {
+        setError(formatRateLimitError(res.headers.get("Retry-After")).message);
+      } else {
+        setError("Couldn't check the link. Try again.");
+      }
+    } finally {
+      refreshInFlightRef.current = false;
+      setBusy(false);
+    }
   }
 
-  // Show the client's progress without a click: check when the panel opens, then every 20 seconds until approved.
+  // Poll every 15 seconds while the panel is open and the link is awaiting a response.
+  // Stop automatically once approved, expired/deleted (404), closed, or unmounted.
   const linkId = link?.id;
   const approved = Boolean(status?.approvedAt);
   useEffect(() => {
     if (!linkId || approved) return;
     let stopped = false;
+    let tickInFlight = false;
+    let controller: AbortController | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const stopPolling = () => {
+      stopped = true;
+      controller?.abort();
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
     const tick = async () => {
-      const res = await fetch(`/api/briefs/${linkId}`, { cache: "no-store" }).catch(() => null);
-      if (!stopped && res?.ok) setStatus((await res.json()) as PublicBrief);
+      if (stopped || tickInFlight || refreshInFlightRef.current) return;
+      tickInFlight = true;
+      controller = new AbortController();
+      try {
+        const res = await fetch(`/api/briefs/${linkId}`, { cache: "no-store", signal: controller.signal }).catch(() => null);
+        if (stopped || !res) return;
+        if (res.ok) {
+          const next = (await res.json()) as PublicBrief;
+          if (!stopped) {
+            applyFetchedStatusRef.current(next);
+            if (next.approvedAt) stopPolling();
+          }
+        } else if (res.status === 404) {
+          stopPolling();
+          setLinkState(null);
+          storeLink(null);
+          statusRef.current = null;
+          setStatusState(null);
+          setError("The link expired or was deleted. Create a new one if you need it.");
+        }
+      } finally {
+        tickInFlight = false;
+      }
     };
     void tick();
-    const timer = setInterval(() => void tick(), 20_000);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
+    timer = setInterval(() => void tick(), POLL_INTERVAL_MS);
+    return stopPolling;
   }, [linkId, approved]);
 
   const answers = status?.answers;
   useEffect(() => {
     if (!answers || !onAnswers || answers.length <= applied.current) return;
     applied.current = answers.length;
-    onAnswers(reviewWithAnswers(text, base, answers), answers.map((a) => a.answer).join("\n"));
+    const silent = suppressNextAnswersToastRef.current;
+    suppressNextAnswersToastRef.current = false;
+    onAnswers(reviewWithAnswers(text, base, answers), answers.map((a) => a.answer).join("\n"), silent);
   }, [answers, onAnswers, text, base]);
 
   async function remove() {
-    if (!link || !window.confirm("Delete the link, the stored brief and the client's answers?")) return;
+    if (!link || deleteInFlightRef.current || !window.confirm("Delete the link, the stored brief and the client's answers?")) return;
+    deleteInFlightRef.current = true;
     setBusy(true);
-    const res = await fetch(`/api/briefs/${link.id}`, { method: "DELETE" }).catch(() => null);
-    setBusy(false);
-    if (res && (res.status === 204 || res.status === 404)) {
-      setLink(null);
-      setStatus(null);
-      setMessage("Link and stored brief deleted");
-    } else setError("Couldn't delete the link. Try again.");
+    try {
+      const res = await fetch(`/api/briefs/${link.id}`, { method: "DELETE" }).catch(() => null);
+      if (res && (res.status === 204 || res.status === 404)) {
+        setLink(null);
+        setStatus(null);
+        setMessage("Link and stored brief deleted");
+      } else if (res?.status === 429) {
+        setError(formatRateLimitError(res.headers.get("Retry-After")).message);
+      } else {
+        setError("Couldn't delete the link. Try again.");
+      }
+    } finally {
+      deleteInFlightRef.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -298,6 +479,9 @@ export function ClientLinkPanel({
             >
               <span className="truncate">{link.url}</span>
             </a>
+            <button type="button" data-testid="copy-link" className={secondary} onClick={() => void copyLink()}>
+              Copy link
+            </button>
             <a
               data-testid="whatsapp-link"
               href={whatsappHref(link.url)}
@@ -311,7 +495,7 @@ export function ClientLinkPanel({
           <p className="text-xs text-muted">Works until {date(link.expiresAt)}.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" data-testid="check-link" className={secondary} disabled={busy} onClick={() => void refresh()}>
-              Check for answers
+              {busy ? "Checking..." : "Check for answers"}
             </button>
             <button type="button" data-testid="delete-link" className={`${secondary} text-bad`} disabled={busy} onClick={() => void remove()}>
               Delete link
@@ -322,13 +506,14 @@ export function ClientLinkPanel({
               <p className={`font-semibold ${status.approvedAt ? "text-ok" : "text-ink"}`}>
                 {status.approvedAt
                   ? `Approved by the client on ${date(status.approvedAt)}`
-                  : `${status.answers.length} answers so far, not approved yet`}
+                  : `${status.answers.length} answers so far, not approved yet · checking every 15s`}
               </p>
               {status.answers.length > 0 && (
                 <ol className="space-y-1.5">
                   {status.answers.map((a, i) => (
                     <li key={i}>
-                      <span className="text-muted">{a.question}</span> <q className="text-ink">{a.answer}</q>{" "}
+                      <span className="font-semibold text-ink">{byField[a.field]?.title ?? a.field}:</span>{" "}
+                      <q className="text-ink">{a.answer}</q>{" "}
                       <span className="text-xs text-muted">· {date(a.at)}</span>
                     </li>
                   ))}
@@ -359,8 +544,8 @@ export function ClientLinkPanel({
           )}
         </>
       )}
-      {message && <p role="status" className="text-sm text-ok">{message}</p>}
-      {error && <p role="alert" data-testid="link-error" className="text-sm text-bad">{error}</p>}
+      {message && <p role="status" data-testid="link-message" className="text-sm text-ok">{message}</p>}
+      {error && <p role="alert" data-testid="link-error" className="rounded-2xl bg-bad-bg px-3.5 py-2 text-sm text-bad">{error}</p>}
     </section>
   );
 }
