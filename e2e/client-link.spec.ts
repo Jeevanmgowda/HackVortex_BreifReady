@@ -18,6 +18,7 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await create.click();
   const url = await page.getByTestId("client-link-url").inputValue();
   expect(url).toMatch(/\/b\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("whatsapp-link")).toHaveAttribute("href", new RegExp(`^https://wa\\.me/\\?text=.*${encodeURIComponent(url).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 
   // The client opens the link in their own tab.
   const client = await context.newPage();
@@ -43,6 +44,13 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await approve.click();
   await expect(client.getByTestId("approved-banner")).toContainText("Approved on");
   await expect(client.getByTestId("client-questions")).toHaveCount(0);
+  // The approved brief can be saved as a PDF, with every dated answer shown and the buttons left out.
+  await expect(client.getByTestId("answer-record")).toHaveAttribute("open", "");
+  await expect(client.getByTestId("save-pdf")).toBeVisible();
+  await client.emulateMedia({ media: "print" });
+  await expect(client.getByTestId("save-pdf")).toBeHidden();
+  await expect(client.getByTestId("approved-banner")).toBeVisible();
+  await client.emulateMedia({ media: "screen" });
 
   // The builder checks the link after a refresh and sees the approval with the dated answers.
   await page.reload();
@@ -51,6 +59,7 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await expect(page.getByTestId("client-link-url")).toHaveValue(url);
   await page.getByTestId("check-link").click();
   await expect(page.getByTestId("link-status")).toContainText("Approved by the client");
+  await expect(page.getByTestId("approved-brief-link")).toHaveAttribute("href", url);
   await expect(page.getByTestId("link-status")).toContainText("15000 rupees");
 
   // After approval, a follow-up message is checked against the approved brief.

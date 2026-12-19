@@ -106,7 +106,7 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
 
       {state.kind === "ready" && (
         <>
-          {notice && <p role="status" data-testid="client-notice" className="rounded-2xl bg-ok-bg px-4 py-2.5 text-sm text-ok">{notice}</p>}
+          {notice && <p role="status" data-testid="client-notice" className="print:hidden rounded-2xl bg-ok-bg px-4 py-2.5 text-sm text-ok">{notice}</p>}
           {error && <p role="alert" data-testid="client-error" className="rounded-2xl bg-bad-bg px-4 py-2.5 text-sm text-bad">{error}</p>}
 
           {!state.brief.approvedAt && (
@@ -127,9 +127,15 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
             </section>
           )}
 
+          {state.brief.approvedAt && (
+            <button type="button" data-testid="save-pdf" className={`${primary} self-start print:hidden`} onClick={() => window.print()}>
+              Save as PDF
+            </button>
+          )}
+
           <Record brief={state.brief} />
 
-          <p className="text-center text-xs text-muted">
+          <p className="text-center text-xs text-muted print:hidden">
             Link valid until {date(state.brief.expiresAt)}. Emails and phone numbers are removed before anything is saved.{" "}
             <button type="button" data-testid="delete-brief" onClick={() => void remove()} disabled={busy} className="cursor-pointer font-semibold text-bad underline">
               Delete this brief
@@ -160,7 +166,7 @@ function BriefView({ brief }: { brief: PublicBrief }) {
       )}
       {brief.confirmed.length > 0 && (
         <div>
-          <h2 className="text-sm font-bold text-ink">Agreed so far</h2>
+          <h2 className="text-sm font-bold text-ink">{brief.approvedAt ? "Agreed brief" : "Agreed so far"}</h2>
           <ul className="mt-2 space-y-1.5">
             {brief.confirmed.map((c) => (
               <li key={c.field} className="text-sm">
@@ -234,7 +240,8 @@ function Questions({
 function Record({ brief }: { brief: PublicBrief }) {
   if (!brief.answers.length) return null;
   return (
-    <details className={card} data-testid="answer-record">
+    // Open once approved, so the printed PDF includes every answer and its date.
+    <details className={card} data-testid="answer-record" open={Boolean(brief.approvedAt)}>
       <summary className="cursor-pointer font-bold text-ink">Your answers ({brief.answers.length})</summary>
       <ol className="mt-3 space-y-3">
         {brief.answers.map((a, i) => (

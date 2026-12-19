@@ -40,3 +40,9 @@ html { scroll-padding-bottom: 6rem; }
 button, summary, a { touch-action: manipulation; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Save as PDF (the approved brief): plain white page, no shadows */
+@media print {
+  body { background: #fff; }
+  * { box-shadow: none !important; }
+}

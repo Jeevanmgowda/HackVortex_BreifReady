@@ -30,6 +30,10 @@ function storeLink(link: SavedLink | null) {
   } catch {}
 }
 
+// wa.me with no number lets the builder pick the client's chat; the text is prefilled, nothing is sent until they press send.
+export const whatsappHref = (url: string) =>
+  `https://wa.me/?text=${encodeURIComponent(`Hi! I've put your project brief together. Please answer the few open questions and approve it here, so we both work from the same plan: ${url}`)}`;
+
 const date = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -275,6 +279,15 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
             <button type="button" data-testid="copy-link" className={secondary} onClick={() => void copyLink()}>
               Copy link
             </button>
+            <a
+              data-testid="whatsapp-link"
+              href={whatsappHref(link.url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${btn} bg-[#107c41] text-white hover:bg-[#0e6b38]`}
+            >
+              Share on WhatsApp
+            </a>
           </div>
           <p className="text-xs text-muted">Works until {date(link.expiresAt)}.</p>
           <div className="flex flex-wrap gap-2">
@@ -303,6 +316,11 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
                 </ol>
               )}
             </div>
+          )}
+          {status?.approvedAt && (
+            <a data-testid="approved-brief-link" href={link.url} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-primary underline">
+              Open the approved brief (save it as a PDF from there)
+            </a>
           )}
           {status?.approvedAt && (
             <div className="border-t border-line/70 pt-3">
