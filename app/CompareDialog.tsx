@@ -1,18 +1,31 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { reviewRules } from "@/lib/review";
+import { submitHybridReview } from "@/lib/rateLimit";
 import type { ReviewResponse } from "@/lib/schema";
 
 const MAX = 5000;
 type Pair = [string, string];
 
-/** Two client messages side by side, checked with the built-in rules (instant, nothing sent). Pick one to review in full. */
+/** Two client messages side by side, each checked like a full review (AI first, rules if the AI is down). Pick one to review in full. */
 export default function CompareDialog({ onUse }: { onUse: (text: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [texts, setTexts] = useState<Pair>(["", ""]);
   const [results, setResults] = useState<[ReviewResponse, ReviewResponse] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function compare() {
+    setBusy(true);
+    setError("");
+    const out = await Promise.all(texts.map((t) => submitHybridReview(t)));
+    setBusy(false);
+    const failed = out.find((o) => !o.ok);
+    if (failed && !failed.ok) return setError(failed.alert.message);
+    setResults(out.map((o) => (o.ok ? o.response : null)) as [ReviewResponse, ReviewResponse]);
+  }
+  const byAi = results?.every((r) => r.modeUsed === "hybrid");
 
   const count = (r: ReviewResponse, label: string) => r.items.filter((i) => i.label === label).length;
   const verdict =
@@ -42,7 +55,7 @@ export default function CompareDialog({ onUse }: { onUse: (text: string) => void
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 id={titleId} className="text-xl font-bold">Compare two requests</h2>
-              <p className="mt-1 text-sm text-muted">A quick check with the built-in rules. Nothing is sent.</p>
+              <p className="mt-1 text-sm text-muted">Each message is checked like a full review.</p>
             </div>
             <button
               type="button"
@@ -57,7 +70,7 @@ export default function CompareDialog({ onUse }: { onUse: (text: string) => void
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              setResults([reviewRules(texts[0]), reviewRules(texts[1])]);
+              void compare();
             }}
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -106,14 +119,22 @@ export default function CompareDialog({ onUse }: { onUse: (text: string) => void
                 );
               })}
             </div>
-            {verdict && <p data-testid="compare-verdict" role="status" className="font-semibold">{verdict}</p>}
+            {verdict && (
+              <div role="status">
+                <p data-testid="compare-verdict" className="font-semibold">{verdict}</p>
+                <p data-testid="compare-mode" className="text-xs text-muted">
+                  {byAi ? "Checked by AI." : "AI unavailable: checked with the built-in rules."}
+                </p>
+              </div>
+            )}
+            {error && <p role="alert" data-testid="compare-error" className="text-sm text-bad">{error}</p>}
             <button
               type="submit"
               data-testid="compare-submit"
-              disabled={!texts[0].trim() || !texts[1].trim()}
+              disabled={busy || !texts[0].trim() || !texts[1].trim()}
               className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-gradient-to-b from-primary to-primary-hover px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Compare
+              {busy ? "Checking..." : "Compare"}
             </button>
           </form>
         </div>

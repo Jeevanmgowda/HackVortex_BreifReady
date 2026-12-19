@@ -57,6 +57,8 @@ test("Compare shows which request is closer to ready, and loads the one picked",
   await page.getByTestId("compare-text-B").fill("We need a 5-page website: Home, Services, Team, Blog and Contact. Budget is 40,000 rupees. Live by 20 May. We will send all text and photos.");
   await page.getByTestId("compare-submit").click();
   await expect(page.getByTestId("compare-verdict")).toHaveText("Message B is closer to ready to quote.");
+  // The test server has no AI key, so the page says the rules were used.
+  await expect(page.getByTestId("compare-mode")).toHaveText("AI unavailable: checked with the built-in rules.");
   expect((await new AxeBuilder({ page }).include('[data-testid="compare-dialog"]').analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.getByTestId("compare-use-B").click();
   await expect(dialog).toBeHidden();
