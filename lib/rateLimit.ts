@@ -106,19 +106,25 @@ const WINDOW_MS = 60_000;
 const LIMIT = 10;
 const hits = new Map<string, number[]>();
 
+/** A separate count with its own limit, e.g. for reads that are polled. Without one, requests share the 10-a-minute count. */
+export interface RateBucket {
+  name: string;
+  limit: number;
+}
+
 /** Server side, in-memory sliding window per instance: Retry-After seconds, or null when allowed. */
-export function checkRateLimit(request: Request, now = Date.now()): number | null {
+export function checkRateLimit(request: Request, now = Date.now(), bucket?: RateBucket): number | null {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  return memoryLimit(ip, now);
+  return memoryLimit(bucket ? `${bucket.name}:${ip}` : ip, now, bucket?.limit);
 }
 
 /** Requests left for this IP in the in-memory window. */
 export const memoryRemaining = (ip: string) => LIMIT - (hits.get(ip)?.length ?? 0);
 
 /** In-memory sliding window per instance: null when allowed, otherwise the seconds to wait. */
-export function memoryLimit(ip: string, now: number): number | null {
+export function memoryLimit(ip: string, now: number, limit = LIMIT): number | null {
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= LIMIT) {
+  if (recent.length >= limit) {
     hits.set(ip, recent);
     return Math.max(1, Math.ceil((recent[0] + WINDOW_MS - now) / 1000));
   }

@@ -35,4 +35,20 @@ describe("lib/sharedRateLimit.ts", () => {
     vi.unstubAllEnvs();
     expect(await limitRequest(req("198.51.100.8"), t)).toBeNull();
   });
+
+  it("gives link reads their own looser count, which doesn't use up the shared one", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    const read = { name: "read", limit: 60 };
+    const t = 30_000_000;
+    for (let i = 0; i < 60; i++) expect(await limitRequest(req("192.0.2.40"), t + i, read)).toBeNull();
+    expect(await limitRequest(req("192.0.2.40"), t + 60, read)).toBe(60);
+    expect(await limitRequest(req("192.0.2.40"), t + 61)).toBeNull(); // reviews and answers still allowed
+
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "t");
+    const fetchMock = vi.fn().mockResolvedValue(redisReply(60));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await limitRequest(req("192.0.2.41"), t, read)).toBeNull();
+    expect(String(fetchMock.mock.calls[0][1].body)).toMatch(/"INCR","rl:read:[0-9a-f]{32}:/);
+  });
 });
