@@ -34,6 +34,15 @@ describe("checkScope", () => {
     expect(check("Budget unchanged, no change in budget.")).toEqual([]);
   });
 
+  it("tags a moved date or a longer timeline as a deadline change, against the agreed date", () => {
+    expect(check("And move the deadline to 30 January.")).toEqual(["deadline:changed"]);
+    expect(check("Can we push it to 10 June?")).toEqual(["deadline:changed"]);
+    expect(check("Deadline 2 hafte aage kar do")).toEqual(["deadline:changed"]);
+    expect(check("Can we move it to 20 May?")).toEqual([]);
+    const [flag] = checkScope(BRIEF, "Please shift the launch to 30 January.", "website");
+    expect(flag).toMatchObject({ field: "deadline", title: "Deadline", agreed: "Ready by 20 May", quote: "Please shift the launch to 30 January." });
+  });
+
   it("flags a new feature, and an agreed feature asked for again with more", () => {
     expect(check("Can you add UPI payments?")).toEqual(["features:new"]);
     expect(check("Booking form bhi chahiye for events")).toEqual(["features:new"]);
