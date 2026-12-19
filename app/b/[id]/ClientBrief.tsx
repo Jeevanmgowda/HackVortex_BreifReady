@@ -9,7 +9,7 @@ type State = { kind: "loading" } | { kind: "gone"; message: string } | { kind: "
 
 const btn =
   "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
-const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
+const primary = `${btn} bg-gradient-to-b from-primary to-primary-hover text-white shadow-soft hover:bg-primary-hover`;
 const card = "rounded-2xl border border-line/70 bg-surface p-4 sm:p-5";
 
 const date = (iso: string) =>
@@ -98,7 +98,7 @@ export default function ClientBrief({ params }: { params: Promise<{ id: string }
             <p className="text-muted">Links last 14 days. Ask your freelancer to send a new one if you still need it.</p>
           )}
           {state.message && <p className="text-muted">Nothing from this brief is stored any more.</p>}
-          <Link href="/" className="inline-block text-sm font-semibold text-primary underline">What is BriefReady?</Link>
+          <Link href="/" className="inline-block text-sm font-semibold text-link underline">What is BriefReady?</Link>
         </section>
       )}
 
