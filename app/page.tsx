@@ -6,6 +6,7 @@ import { derive } from "@/lib/brief/assemble";
 import { DRAFT_KEY, DRAFT_VERSION, readDraft, type SavedDraft } from "@/lib/draft";
 import { DEFAULT_SETTINGS, SETTINGS_KEY, applyTheme, readSettings, saveSettings, type Settings } from "@/lib/settings";
 import SettingsDialog from "./SettingsDialog";
+import { SHARE_KEY } from "@/lib/share";
 import { buildHighlightSegments } from "@/lib/highlight";
 import {
   computeMergeSummary,
@@ -317,6 +318,19 @@ export default function Home() {
       }
     } catch {
       // Storage unavailable; continue with in-memory editing.
+    }
+    // A message shared from WhatsApp (app/share/route.ts) wins over a saved draft.
+    try {
+      const shared = sessionStorage.getItem(SHARE_KEY);
+      if (shared) {
+        sessionStorage.removeItem(SHARE_KEY);
+        setText(shared);
+        setEditing(true);
+        setSavedDraft(null);
+        setTimeout(() => document.getElementById("req")?.focus(), 0);
+      }
+    } catch {
+      // Storage unavailable.
     }
     setHydrated(true);
   }, []);

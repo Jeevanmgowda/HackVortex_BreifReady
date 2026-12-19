@@ -1,6 +1,9 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+
+// Chrome/Edge only; not in the DOM types yet.
+type InstallPrompt = Event & { prompt: () => Promise<void> };
 import type { Settings, Theme } from "@/lib/settings";
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -69,6 +72,21 @@ export default function SettingsDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const keepId = useId();
+  // Offered only where the browser supports installing; once installed, Android lists BriefReady in the share sheet.
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
+  useEffect(() => {
+    const keep = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as InstallPrompt);
+    };
+    const done = () => setInstall(null);
+    window.addEventListener("beforeinstallprompt", keep);
+    window.addEventListener("appinstalled", done);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", keep);
+      window.removeEventListener("appinstalled", done);
+    };
+  }, []);
 
   return (
     <>
@@ -147,6 +165,23 @@ export default function SettingsDialog({
               className="mt-1 size-5 shrink-0 cursor-pointer accent-primary"
             />
           </div>
+
+          {install && (
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-ink">Install app</p>
+                <p className="text-xs text-muted">Then share a WhatsApp message to BriefReady.</p>
+              </div>
+              <button
+                type="button"
+                data-testid="settings-install"
+                onClick={() => void install.prompt().finally(() => setInstall(null))}
+                className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-line px-5 text-sm font-semibold hover:bg-canvas"
+              >
+                Install
+              </button>
+            </div>
+          )}
 
           <div className="space-y-2 border-t border-line pt-5">
             <p className="text-sm font-semibold text-ink">Clear this device</p>
