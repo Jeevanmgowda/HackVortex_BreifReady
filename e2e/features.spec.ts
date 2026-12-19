@@ -64,3 +64,14 @@ test("Compare shows which request is closer to ready, and loads the one picked",
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("paste-textarea")).toHaveValue(/5-page website/);
 });
+
+test("pages can't be framed by other sites and never scroll sideways on a small phone", async ({ page }) => {
+  const res = await page.goto("/");
+  expect(res?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByTestId("try-example-button").click();
+  for (const tab of [/Items/, /Brief/, /Checklist/, /Questions/]) {
+    await page.getByRole("tab", { name: tab }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
