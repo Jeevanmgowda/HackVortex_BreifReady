@@ -1,24 +1,62 @@
 {
-  "version": 1,
-  "note": "Written by the team as demo examples. source is synthetic: these are NOT research data and must not be counted in the test set.",
+  "version": 2,
+  "note": "Written by the team as demo examples. source is synthetic: these are NOT research data and must not be counted in the test set. type is the checklist each sample should be read with.",
   "samples": [
     {
       "id": "sample_vague",
       "title": "Very vague",
+      "type": "website",
       "source": "synthetic",
       "text": "Hi, we need you to build a website that looks modern, and we need it quickly."
     },
     {
       "id": "sample_shop",
       "title": "Small shop",
+      "type": "website",
       "source": "synthetic",
       "text": "Hello sir, I run a bakery in Jayanagar. I want a website with Home, Menu and Contact pages and a form for cake orders. I will send the photos and menu. Budget around 15000 rupees. Need it before 5 January because of the new year sale. Something simple and attractive please."
     },
     {
       "id": "sample_agency",
       "title": "Mostly clear",
+      "type": "website",
       "source": "synthetic",
       "text": "We are a 4-person accounting firm. We need a 5-page website: Home, Services, Team, Blog and Contact. We will write all the text. For the design, keep the layout of our current site, example.com, and use our existing logo and colours. We already own the domain and have hosting with GoDaddy. Budget is 40,000 to 50,000 INR and the site must be live by 31 January. We expect two rounds of changes. Done means all pages are live, the contact form emails us, and it works on phones."
+    },
+    {
+      "id": "sample_hinglish",
+      "title": "Hinglish (WhatsApp)",
+      "type": "website",
+      "source": "synthetic",
+      "text": "Bhai mujhe apne gym ke liye ek website chahiye. Jaldi chahiye, next week tak ho jaye toh best. Design ekdum simple aur attractive. Photos main dunga. Budget thoda kam hai, kitna lagega?"
+    },
+    {
+      "id": "sample_casual",
+      "title": "Casual DM",
+      "type": "website",
+      "source": "synthetic",
+      "text": "hi.. saw ur profile. need a landing page for my online saree business, already selling on insta. something premium looking. can u do it fast? price?"
+    },
+    {
+      "id": "sample_ngo",
+      "title": "NGO with donations",
+      "type": "website",
+      "source": "synthetic",
+      "text": "We are a small NGO in Pune. We need a website with 4 pages to show our events and collect donations through UPI. Our volunteers will write the content. It must be live by 15 August for our annual drive. Budget is flexible. We haven't decided on hosting yet."
+    },
+    {
+      "id": "sample_clinic_app",
+      "title": "Clinic app (software)",
+      "type": "software",
+      "source": "synthetic",
+      "text": "We need a web app and booking system for our dental clinic where patients can book appointments and pay online. Doctors should log in to an admin panel to see the day's schedule, and the receptionist should get a daily report. We will share our logo. Budget Rs 1,50,000 and we want to launch within 2 months."
+    },
+    {
+      "id": "sample_mvp",
+      "title": "Startup MVP (software)",
+      "type": "software",
+      "source": "synthetic",
+      "text": "Looking for a developer to build an MVP inventory system for restaurants: a dashboard where staff log in, upload supplier bills and see weekly reports. Should be user friendly and scalable. Not sure about hosting. Timeline 6 weeks, budget $2,000."
     }
   ]
 }

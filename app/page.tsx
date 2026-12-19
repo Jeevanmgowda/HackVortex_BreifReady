@@ -277,20 +277,14 @@ export default function Home() {
     textRef.current = text;
   }, [text]);
 
-  // Restore draft safely once after hydration
+  // A refresh opens an empty page. The last request stays saved and comes back with one click (Restore), so an accidental refresh loses nothing.
+  const [savedDraft, setSavedDraft] = useState<SavedDraft | null>(null);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         const draft = readDraft(saved);
-        if (draft.text) setText(draft.text);
-        if (draft.answers) setAnswersText(draft.answers);
-        if (draft.checkedFields) setCheckedFields(draft.checkedFields);
-        if (draft.review) {
-          setResult(draft.review.result);
-          setReviewed(draft.review.reviewed);
-          setEditing(false);
-        }
+        if (draft.text || draft.answers || draft.review) setSavedDraft(draft);
       }
     } catch {
       // Storage unavailable; continue with in-memory editing.
@@ -298,9 +292,31 @@ export default function Home() {
     setHydrated(true);
   }, []);
 
+  const restoreDraft = () => {
+    if (!savedDraft) return;
+    setText(savedDraft.text);
+    if (savedDraft.answers) setAnswersText(savedDraft.answers);
+    if (savedDraft.checkedFields) setCheckedFields(savedDraft.checkedFields);
+    if (savedDraft.review) {
+      setResult(savedDraft.review.result);
+      setReviewed(savedDraft.review.reviewed);
+      setEditing(false);
+    }
+    setSavedDraft(null);
+  };
+
+  const discardDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    setSavedDraft(null);
+  };
+
   // Persist draft in localStorage
   useEffect(() => {
-    if (!hydrated) return;
+    // Keep the saved request until the user restores it, discards it, or starts a new one.
+    if (!hydrated || (savedDraft && !text && !answersText && !result)) return;
+    if (savedDraft) setSavedDraft(null);
     try {
       const hasTicks = Object.keys(checkedFields).length > 0;
       if (text || answersText || hasTicks || result) {
@@ -320,7 +336,7 @@ export default function Home() {
     } catch {
       setDraftSaved(false);
     }
-  }, [text, answersText, checkedFields, result, reviewed, hydrated]);
+  }, [text, answersText, checkedFields, result, reviewed, hydrated, savedDraft]);
 
   // Scroll matching evidence mark into view on card hover/focus
   useEffect(() => {
@@ -768,6 +784,22 @@ export default function Home() {
       >
         Draft for review: check every item before sending. The text is sent to an AI provider; emails and phone numbers are removed first.
       </p>
+
+      {savedDraft && (
+        <div
+          role="status"
+          data-testid="restore-draft"
+          className="mx-4 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-surface px-4 py-2.5 text-sm text-ink ring-1 ring-line/60 sm:mx-8"
+        >
+          <span>Your last request is saved in this browser.</span>
+          <button type="button" data-testid="restore-draft-button" onClick={restoreDraft} className="min-h-9 font-semibold text-primary underline underline-offset-2">
+            Restore it
+          </button>
+          <button type="button" data-testid="discard-draft-button" onClick={discardDraft} className="min-h-9 text-muted underline underline-offset-2">
+            Discard
+          </button>
+        </div>
+      )}
 
       {fellBack && result && (
         <p

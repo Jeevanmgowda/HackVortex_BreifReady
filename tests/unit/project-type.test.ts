@@ -19,12 +19,12 @@ describe("project types", () => {
     expect(checklistFor("software").byField.pages.title).toBe("Screens and modules");
   });
 
-  it("detects software requests and keeps every website request a website", () => {
+  it("detects software requests, keeps every website request a website, and reads each sample with its checklist", () => {
     expect(detectProjectType(TRAFFIC)).toBe("software");
     expect(detectProjectType("Need a mobile app and an API for our delivery platform.")).toBe("software");
     expect(detectProjectType("Website for my salon with an online booking system.")).toBe("website");
     for (const r of corpus) expect(detectProjectType(r.text), r.id).toBe("website");
-    for (const s of samples.samples) expect(detectProjectType(s.text), s.id).toBe("website");
+    for (const s of samples.samples) expect(detectProjectType(s.text), s.id).toBe(s.type);
   });
 
   it("scores and asks with the software checklist", () => {

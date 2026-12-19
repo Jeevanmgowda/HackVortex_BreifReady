@@ -67,11 +67,24 @@ test("questions can be reordered, edited and copied in a formal tone", async ({ 
   expect(copied).toContain("Kind regards");
 });
 
-test("a refresh keeps the review", async ({ page }) => {
+test("a refresh opens an empty page, and Restore brings the last review back", async ({ page }) => {
   await page.getByTestId("try-example-button").click();
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
   await page.reload();
+  await expect(page.getByText("Pages: To be confirmed")).toHaveCount(0);
+  await expect(page.getByRole("textbox").first()).toHaveValue("");
+  await page.getByTestId("restore-draft-button").click();
   await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+  await expect(page.getByTestId("restore-draft")).toHaveCount(0);
+});
+
+test("Discard forgets the last request", async ({ page }) => {
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByText("Pages: To be confirmed")).toBeVisible();
+  await page.reload();
+  await page.getByTestId("discard-draft-button").click();
+  await page.reload();
+  await expect(page.getByTestId("restore-draft")).toHaveCount(0);
 });
 
 test("the sample menu opens above the sticky score bar", async ({ page }) => {
