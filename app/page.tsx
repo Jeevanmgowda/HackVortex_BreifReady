@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import samples from "@/data/samples.json";
 import { derive } from "@/lib/brief/assemble";
 import { DRAFT_KEY, DRAFT_VERSION, readDraft, type SavedDraft } from "@/lib/draft";
+import { DEFAULT_SETTINGS, SETTINGS_KEY, applyTheme, readSettings, saveSettings, type Settings } from "@/lib/settings";
+import SettingsDialog from "./SettingsDialog";
 import { buildHighlightSegments } from "@/lib/highlight";
 import {
   computeMergeSummary,
@@ -244,6 +246,7 @@ export default function Home() {
   const [draftSaved, setDraftSaved] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [msgTone, setMsgTone] = useState<Tone>("friendly");
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [qOrder, setQOrder] = useState<Field[]>([]);
   const [editingQ, setEditingQ] = useState<Field | null>(null);
   const [qDraft, setQDraft] = useState("");
@@ -285,8 +288,11 @@ export default function Home() {
   // A refresh opens an empty page. The last request stays saved and comes back with one click (Restore), so an accidental refresh loses nothing.
   const [savedDraft, setSavedDraft] = useState<SavedDraft | null>(null);
   useEffect(() => {
+    const s = readSettings();
+    setSettings(s);
+    setMsgTone(s.tone);
     try {
-      const saved = localStorage.getItem(DRAFT_KEY);
+      const saved = s.keepDraft ? localStorage.getItem(DRAFT_KEY) : null;
       if (saved) {
         const draft = readDraft(saved);
         if (draft.text || draft.answers || draft.review) setSavedDraft(draft);
@@ -317,8 +323,37 @@ export default function Home() {
     setSavedDraft(null);
   };
 
+  function changeSettings(next: Settings) {
+    if (next.tone !== settings.tone) setMsgTone(next.tone);
+    if (!next.keepDraft) {
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {}
+      setSavedDraft(null);
+    }
+    saveSettings(next);
+    setSettings(next);
+    announce("Settings saved");
+  }
+
+  function clearDevice() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(SETTINGS_KEY);
+    } catch {}
+    setSavedDraft(null);
+    setSettings(DEFAULT_SETTINGS);
+    setMsgTone(DEFAULT_SETTINGS.tone);
+    applyTheme(DEFAULT_SETTINGS.theme);
+    announce("Everything saved in this browser was removed");
+  }
+
   // Persist draft in localStorage
   useEffect(() => {
+    if (hydrated && !settings.keepDraft) {
+      setDraftSaved(false);
+      return;
+    }
     // Keep the saved request until the user restores it, discards it, or starts a new one.
     if (!hydrated || (savedDraft && !text && !answersText && !result)) return;
     if (savedDraft) setSavedDraft(null);
@@ -341,7 +376,7 @@ export default function Home() {
     } catch {
       setDraftSaved(false);
     }
-  }, [text, answersText, checkedFields, result, reviewed, hydrated, savedDraft]);
+  }, [text, answersText, checkedFields, result, reviewed, hydrated, savedDraft, settings.keepDraft]);
 
   // Scroll matching evidence mark into view on card hover/focus
   useEffect(() => {
@@ -665,7 +700,7 @@ export default function Home() {
 
   const btn =
     "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
-  const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
+  const primary = `${btn} bg-gradient-to-b from-primary to-primary-hover text-white shadow-soft hover:bg-primary-hover`;
   const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
   const moreActions = [
     {
@@ -738,7 +773,7 @@ export default function Home() {
             <img src="/logo.svg" alt="" width={34} height={34} />
             <span>
               <span className="text-ink">Brief</span>
-              <span className="text-primary">Ready</span>
+              <span className="text-link">Ready</span>
             </span>
           </h1>
           <p className="hidden border-l border-line pl-4 text-sm text-muted md:block">
@@ -780,6 +815,7 @@ export default function Home() {
               ))}
             </ul>
           </details>
+          <SettingsDialog settings={settings} onChange={changeSettings} onClearAll={clearDevice} />
         </div>
       </header>
 
@@ -797,7 +833,7 @@ export default function Home() {
           className="mx-4 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-surface px-4 py-2.5 text-sm text-ink ring-1 ring-line/60 sm:mx-8"
         >
           <span>Your last request is saved in this browser.</span>
-          <button type="button" data-testid="restore-draft-button" onClick={restoreDraft} className="min-h-9 font-semibold text-primary underline underline-offset-2">
+          <button type="button" data-testid="restore-draft-button" onClick={restoreDraft} className="min-h-9 font-semibold text-link underline underline-offset-2">
             Restore it
           </button>
           <button type="button" data-testid="discard-draft-button" onClick={discardDraft} className="min-h-9 text-muted underline underline-offset-2">
@@ -871,7 +907,7 @@ export default function Home() {
                 aria-expanded={reqOpen}
                 aria-controls="req-body"
                 onClick={() => setReqOpen((o) => !o)}
-                className="-my-3 min-h-11 cursor-pointer text-xs font-semibold text-primary sm:hidden"
+                className="-my-3 min-h-11 cursor-pointer text-xs font-semibold text-link sm:hidden"
               >
                 {reqOpen ? "Show less" : "Tap to expand"}
               </button>
@@ -945,7 +981,7 @@ export default function Home() {
                 type="button"
                 data-testid="edit-request-button"
                 onClick={() => setEditing(true)}
-                className={`mt-2 min-h-11 cursor-pointer text-sm font-semibold text-primary underline ${reqOpen ? "" : "max-sm:hidden"}`}
+                className={`mt-2 min-h-11 cursor-pointer text-sm font-semibold text-link underline ${reqOpen ? "" : "max-sm:hidden"}`}
               >
                 Edit request
               </button>
@@ -1014,7 +1050,7 @@ export default function Home() {
               <ol className="space-y-4">
                 {STEPS.map(([title, body], n) => (
                   <li key={title} className="flex gap-3">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-bold text-primary ring-1 ring-line">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-bold text-link ring-1 ring-line">
                       {n + 1}
                     </span>
                     <div>
@@ -1050,7 +1086,7 @@ export default function Home() {
                     <li key={f} className="flex items-start gap-2">
                       <Icon
                         name="check"
-                        className="mt-0.5 size-4 shrink-0 text-primary"
+                        className="mt-0.5 size-4 shrink-0 text-link"
                       />
                       {f}
                     </li>
@@ -1230,7 +1266,7 @@ export default function Home() {
                     tabIndex={tab === tItem ? 0 : -1}
                     onClick={() => setTab(tItem)}
                     className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-2 text-sm sm:rounded-full sm:px-4 transition-colors ${tab === tItem
-                        ? "bg-surface font-semibold text-primary shadow-soft"
+                        ? "bg-surface font-semibold text-link shadow-soft"
                         : "font-medium text-muted hover:text-ink"
                       }`}
                   >
@@ -1258,7 +1294,7 @@ export default function Home() {
                         type="button"
                         data-testid="add-item-button"
                         onClick={beginAddItem}
-                        className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-4 text-xs font-semibold text-primary hover:bg-canvas"
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-4 text-xs font-semibold text-link hover:bg-canvas"
                       >
                         + Add item
                       </button>
@@ -1514,7 +1550,7 @@ export default function Home() {
                                     type="button"
                                     data-testid={`accept-item-${i.id}`}
                                     onClick={() => acceptItem(i.id)}
-                                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-warn px-3.5 text-xs font-semibold text-white hover:opacity-90"
+                                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-warn px-3.5 text-xs font-semibold text-canvas hover:opacity-90"
                                   >
                                     Accept
                                   </button>
@@ -1924,7 +1960,7 @@ export default function Home() {
         {toast && (
           <p
             data-testid="toast-item"
-            className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white shadow-lift"
+            className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas shadow-lift"
           >
             {toast}
           </p>

@@ -1,37 +1,95 @@
 @import "tailwindcss";
 
-/* Tokens from data/copy.md (WCAG AA checked) */
+/* Dark theme tokens. Every text/background pair checked for WCAG AA (4.5:1). */
 @theme {
-  --color-primary: #0f766e;
-  --color-canvas: #f0fdfa;
-  --color-surface: #ffffff;
-  --color-line: #d3e4e1;
-  --color-ink: #134e4a;
-  --color-muted: #475569;
-  --color-banner: #e8f1f4;
-  --color-ok: #15803d;
-  --color-ok-bg: #dcfce7;
-  --color-warn: #92400e;
-  --color-warn-bg: #fef3c7;
-  --color-bad: #b91c1c;
-  --color-bad-bg: #fee2e2;
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  /* Soft UI: teal-tinted layered shadows */
-  --shadow-soft: 0 1px 2px rgb(19 78 74 / 0.05), 0 12px 32px -12px rgb(19 78 74 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(19 78 74 / 0.06), 0 24px 48px -20px rgb(19 78 74 / 0.28);
+  --color-primary: #7c3aed; /* white text 5.7:1; the brief's #8b5cf6 is 4.2:1, so it is used for glows only */
+  --color-primary-hover: #6d28d9;
+  --color-link: #a78bfa; /* violet text on cards, 6.3:1 */
+  --color-cyan: #22d3ee;
+  --color-canvas: #080b14;
+  --color-raised: #111827;
+  --color-surface: #151b2b;
+  --color-line: #252e44;
+  --color-ink: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-banner: #111827;
+  --color-ok: #34d399;
+  --color-ok-bg: #143137;
+  --color-warn: #fbbf24;
+  --color-warn-bg: #342d27;
+  --color-bad: #fb7185;
+  --color-bad-bg: #342032;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 24px 48px -20px rgb(0 0 0 / 0.7);
+}
+
+html { color-scheme: dark; }
+
+/* Light theme (Settings > Theme), and "Match my device" when the device is set to light */
+[data-theme="light"] {
+    --color-primary: #7c3aed;
+    --color-primary-hover: #6d28d9;
+    --color-link: #6d28d9;
+    --color-cyan: #0e7490;
+    --color-canvas: #f6f7fb;
+    --color-raised: #ffffff;
+    --color-surface: #ffffff;
+    --color-line: #e2e5ee;
+    --color-ink: #0f172a;
+    --color-muted: #475569;
+    --color-banner: #eef0f7;
+    --color-ok: #15803d;
+    --color-ok-bg: #dcfce7;
+    --color-warn: #92400e;
+    --color-warn-bg: #fef3c7;
+    --color-bad: #be123c;
+    --color-bad-bg: #ffe4e6;
+    --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -14px rgb(76 29 149 / 0.16);
+    --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.06), 0 24px 48px -20px rgb(76 29 149 / 0.24);
+    color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] {
+    --color-primary: #7c3aed;
+    --color-primary-hover: #6d28d9;
+    --color-link: #6d28d9;
+    --color-cyan: #0e7490;
+    --color-canvas: #f6f7fb;
+    --color-raised: #ffffff;
+    --color-surface: #ffffff;
+    --color-line: #e2e5ee;
+    --color-ink: #0f172a;
+    --color-muted: #475569;
+    --color-banner: #eef0f7;
+    --color-ok: #15803d;
+    --color-ok-bg: #dcfce7;
+    --color-warn: #92400e;
+    --color-warn-bg: #fef3c7;
+    --color-bad: #be123c;
+    --color-bad-bg: #ffe4e6;
+    --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -14px rgb(76 29 149 / 0.16);
+    --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.06), 0 24px 48px -20px rgb(76 29 149 / 0.24);
+    color-scheme: light;
+  }
 }
 
 body {
-  /* Gentle mint and sky glows behind the cards */
+  /* One violet glow and one cyan glow, kept faint so text stays the focus */
   background:
-    radial-gradient(1100px 520px at 0% -10%, #ccfbf1 0%, transparent 60%),
-    radial-gradient(900px 480px at 100% 0%, #e0f2fe 0%, transparent 55%),
+    radial-gradient(900px 480px at 10% -10%, rgb(139 92 246 / 0.14) 0%, transparent 60%),
+    radial-gradient(800px 420px at 100% 0%, rgb(34 211 238 / 0.07) 0%, transparent 55%),
     var(--color-canvas);
   color: var(--color-ink);
 }
 
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+::selection { background: rgb(139 92 246 / 0.45); color: #fff; }
+
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-cyan);
   outline-offset: 2px;
 }
 
@@ -41,8 +99,26 @@ button, summary, a { touch-action: manipulation; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
-/* Save as PDF (the approved brief): plain white page, no shadows */
+/* Save as PDF / print: switch back to dark text on white paper */
 @media print {
-  body { background: #fff; }
+  :root {
+    --color-primary: #5b21b6;
+    --color-link: #5b21b6;
+    --color-canvas: #ffffff;
+    --color-raised: #ffffff;
+    --color-surface: #ffffff;
+    --color-line: #d4d4d8;
+    --color-ink: #0f172a;
+    --color-muted: #475569;
+    --color-banner: #f1f5f9;
+    --color-ok: #15803d;
+    --color-ok-bg: #dcfce7;
+    --color-warn: #92400e;
+    --color-warn-bg: #fef3c7;
+    --color-bad: #b91c1c;
+    --color-bad-bg: #fee2e2;
+  }
+  html { color-scheme: light; }
+  body { background: #fff; color: #0f172a; }
   * { box-shadow: none !important; }
 }

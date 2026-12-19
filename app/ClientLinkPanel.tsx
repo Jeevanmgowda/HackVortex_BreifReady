@@ -1,5 +1,7 @@
 "use client";
 
+import { readSettings } from "@/lib/settings";
+
 import { useEffect, useId, useState } from "react";
 import type { PublicBrief } from "@/lib/briefLink";
 import type { Field, ReviewResponse } from "@/lib/schema";
@@ -7,7 +9,7 @@ import { changeRequest, type ScopeFlag, type ScopeTone } from "@/lib/scopeCheck"
 
 const btn =
   "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
-const primary = `${btn} bg-primary text-white shadow-soft hover:bg-[#115e59]`;
+const primary = `${btn} bg-gradient-to-b from-primary to-primary-hover text-white shadow-soft hover:bg-primary-hover`;
 const secondary = `${btn} border border-line bg-surface text-ink hover:bg-canvas`;
 
 type SavedLink = { text: string; id: string; url: string; expiresAt: string };
@@ -48,7 +50,8 @@ export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: 
   const id = useId();
   const [text, setText] = useState("");
   const [flags, setFlags] = useState<ScopeFlag[] | null>(null);
-  const [tone, setTone] = useState<ScopeTone>("friendly");
+  // Shown only after a review on the client, so reading the saved default here cannot mismatch the server render.
+  const [tone, setTone] = useState<ScopeTone>(() => readSettings().tone);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
@@ -264,7 +267,7 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
               target="_blank"
               rel="noopener noreferrer"
               title="Open the client's page in a new tab"
-              className="flex min-h-11 min-w-0 flex-1 items-center truncate rounded-full border border-line bg-surface px-4 text-sm font-semibold text-primary underline hover:border-primary"
+              className="flex min-h-11 min-w-0 flex-1 items-center truncate rounded-full border border-line bg-surface px-4 text-sm font-semibold text-link underline hover:border-primary"
             >
               <span className="truncate">{link.url}</span>
             </a>
@@ -307,7 +310,7 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
             </div>
           )}
           {status?.approvedAt && (
-            <a data-testid="approved-brief-link" href={link.url} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-primary underline">
+            <a data-testid="approved-brief-link" href={link.url} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-link underline">
               Open the approved brief (save it as a PDF from there)
             </a>
           )}
