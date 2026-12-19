@@ -44,7 +44,7 @@ The list in the README's **Features** section, one per line. Every item works on
 ## 7. Testing details
 From `docs/testing.md`: 149 unit and integration tests (96% line coverage of `lib/`), end-to-end tests at desktop and phone sizes with an accessibility scan, the three evals above, and the reliability checklist.
 
-[ ] Live-site reliability run recorded in `docs/testing.md`.
+Live-site reliability run on 19 Dec: 25 of 25 checks passed (`node eval/live-reliability.mjs`), recorded in `docs/testing.md`.
 [ ] Usability test results, or a line saying it was not run.
 
 ## 8. Roadmap
