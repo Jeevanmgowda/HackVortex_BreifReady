@@ -97,3 +97,49 @@ describe("extractRules output contract", () => {
     for (const it of r.items) if (it.quote) expect(text.includes(it.quote)).toBe(true);
   });
 });
+
+describe("Hinglish deadlines and budgets", () => {
+  const field = (text: string, f: string) => reviewRules(text).items.find((i) => i.field === f);
+
+  it.each([
+    ["Website chahiye, next week tak ho jaye toh best.", "next week tak"],
+    ["Kal tak bhej do please", "Kal tak"],
+    ["2 hafte mein ready chahiye", "2 hafte mein"],
+    ["15 tareekh tak live hona chahiye", "15 tareekh tak"],
+    ["15 August tak site live honi chahiye", "15 August tak"],
+    ["Is mahine ke end tak chahiye", "Is mahine ke end tak"],
+    ["10 din ke andar ho jayega?", "10 din ke andar"],
+  ])("reads %j as a deadline", (text, quote) => {
+    const d = field(text, "deadline");
+    expect(d?.label).toBe("confirmed");
+    expect(d?.quote).toBe(quote);
+    expect(text).toContain(d!.quote!);
+  });
+
+  it.each([
+    ["Budget 15 hazaar hai", "confirmed"],
+    ["20 hazar rupaye tak de sakte hain", "confirmed"],
+    ["Budget 1.5 lakh tak hai", "confirmed"],
+    ["Budget thoda kam hai", "unclear"],
+    ["Kitna lagega?", "unclear"],
+    ["Sasta wala chahiye", "unclear"],
+  ])("reads the budget in %j as %s", (text, label) => {
+    expect(field(text, "budget")?.label).toBe(label);
+  });
+
+  it("marks jaldi as an unclear deadline, not a date", () => {
+    expect(field("Jaldi chahiye bhai", "deadline")?.label).toBe("unclear");
+  });
+
+  it("the Hinglish sample now gets its deadline, and its budget as unclear", () => {
+    const text =
+      "Bhai mujhe apne gym ke liye ek website chahiye. Jaldi chahiye, next week tak ho jaye toh best. Design ekdum simple aur attractive. Photos main dunga. Budget thoda kam hai, kitna lagega?";
+    expect(field(text, "deadline")).toMatchObject({ label: "confirmed", quote: "next week tak" });
+    expect(field(text, "budget")?.label).toBe("unclear");
+  });
+
+  it("leaves English sentences with tak-like words alone", () => {
+    expect(field("We will talk about it next week.", "deadline")).toMatchObject({ label: "missing" });
+    expect(field("Our office is in Takshila road.", "deadline")).toMatchObject({ label: "missing" });
+  });
+});
