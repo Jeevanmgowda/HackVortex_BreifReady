@@ -80,6 +80,5 @@ Not run yet. The script (5 people, time to first questions, 1–5 rating) is in 
 - Real Supabase in CI: the tests use the in-memory store (`tests/unit/supabase.test.ts` covers the Supabase calls with a mock).
 - Real Gemini in CI: the client is tested with a mocked API; the live AI path is measured by `eval:hybrid` only.
 - Upstash Redis in CI: mocked.
-- Two answers sent to one link at the same moment (known limit: the later one can overwrite the earlier).
 - Browsers other than Chromium.
 - Software requests in the benchmark (none yet).

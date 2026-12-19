@@ -112,7 +112,7 @@ The app also has `GET /api/health`, which reports whether the app and the AI are
 
 ## Roadmap
 
-Next: make the benchmark and scope-check numbers independent (sources, a second labeller, a held-out set, software requests), then run the usability test with 5 freelancers. After that: safer client links, faster intake from email and marketplaces, agency features, more project types and accounts. Each item, why it is next and how we will know it worked: [docs/roadmap.md](docs/roadmap.md).
+Next: make the benchmark and scope-check numbers independent (sources, a second labeller, a held-out set, software requests), then run the usability test with 5 freelancers. After that: client link notifications, faster intake from email and marketplaces, agency features, more project types and accounts. Each item, why it is next and how we will know it worked: [docs/roadmap.md](docs/roadmap.md).
 
 Testing details and the latest results: [docs/testing.md](docs/testing.md).
 

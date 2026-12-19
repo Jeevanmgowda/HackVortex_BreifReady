@@ -16,7 +16,7 @@ What comes next, in order. Each item says why it is next and how we will know it
 
 | # | What | Why | Done when |
 |---|---|---|---|
-| 6 | **Safer client links.** Add a version check so two answers sent at once can't overwrite each other (a `shortcut:` in `app/api/briefs/[id]/answers/route.ts`). | Fine at demo scale, but a real client may answer on two devices. | A test that sends two answers at once keeps both. |
+| 6 | **Client link notifications.** Tell the builder when the client answers, instead of the page checking every 15 seconds. (Two answers sent at once can no longer overwrite each other: a version check, added in #92.) | The builder has to keep the page open today. | The builder hears about an answer within a minute without the page open. |
 | 7 | **Faster intake.** A browser extension for email and freelance-marketplace messages (the Android share target for WhatsApp already exists). | Copy-paste is the slowest step for a freelancer. | Measured in the usability test: time from message to review. |
 | 8 | **Agency use.** Team checklists and saved question wording, shared across a team. | Agencies ask the same questions on every project. | Two agencies use it for a month. |
 | 9 | **More project types:** branding, content and mobile apps, with a measured classifier instead of keyword counts (`lib/verify/checklist.ts`). | A "website with a booking system" is really software; keyword counts miss that. | Project-type accuracy is published on a labelled set. |
