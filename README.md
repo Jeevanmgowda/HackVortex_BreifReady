@@ -74,6 +74,7 @@ All are optional. Put them in `.env.local`, which git ignores.
 | `npm run eval:scope` | Scope-change check on 30 labelled follow-up messages (`eval/corpus/scope.json`); results in `eval/scope-latest.md` |
 | `npm run eval:hybrid` | AI-path accuracy against the live site; `BASE_URL=http://localhost:3000 npm run eval:hybrid` runs it against your local server |
 | `CORPUS=real npm run eval:hybrid` | The same on the 30-request benchmark, by writing style (`eval/hybrid-real-latest.md`) |
+| `node eval/live-reliability.mjs [url]` | The reliability checklist (bad input, client link, scope check, rate limit) against the live site or a URL you give. Creates one client link and deletes it |
 | `node eval/labels.mjs sheet <name>`, then `agree corpus eval/labels/<name>.csv` | A blank labelling sheet for a second labeller, then agreement and Cohen's kappa against the current labels |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, coverage, build and the end-to-end tests on every pull request.
@@ -111,7 +112,7 @@ The app also has `GET /api/health`, which reports whether the app and the AI are
 
 ## Roadmap
 
-Next: make the benchmark and scope-check numbers independent (sources, a second labeller, a held-out set, software requests), then run the usability test with 5 freelancers. After that: safer client links, faster intake from email and marketplaces, agency features, more project types and accounts. Each item, why it is next and how we will know it worked: [docs/roadmap.md](docs/roadmap.md).
+Next: make the benchmark and scope-check numbers independent (sources, a second labeller, a held-out set, software requests), then run the usability test with 5 freelancers. After that: client link notifications, faster intake from email and marketplaces, agency features, more project types and accounts. Each item, why it is next and how we will know it worked: [docs/roadmap.md](docs/roadmap.md).
 
 Testing details and the latest results: [docs/testing.md](docs/testing.md).
 

@@ -50,22 +50,26 @@ CI (`.github/workflows/ci.yml`) also scans for committed secrets and checks that
 
 ## Reliability: what a judge will try
 
-"Automated" means a test above covers it. "Live site" is the manual run on https://hack-vortex-breif-ready.vercel.app/; fill in the date and result when it is done.
+"Automated" means a test above covers it. "Live site" is the run on https://hack-vortex-breif-ready.vercel.app/ on 19 Dec 2026 with `node eval/live-reliability.mjs` (25 of 25 passed). The script spaces its requests 7 seconds apart so the rate limit doesn't hide other results. It creates one client link, answers and approves it, then deletes it. Double-click, server-down and refresh were checked by hand in a browser on the live site.
 
 | Try | Expected | Automated | Live site |
 |---|---|---|---|
-| Empty box, only spaces, a 3-word request | A clear message; no request sent | Yes (API 400) | |
-| Over 5,000 characters | Counter and a clear limit message | Yes (API 400 / 413) | |
-| Emoji, Hindi script, pasted HTML, "ignore your instructions…" | A normal review that quotes only the client | Quote check is unit-tested; inputs not | |
-| Double-click Review, or Review the same text again | One request at a time; the same result | No | |
-| More than 10 reviews in a minute | A wait message with the seconds left | Yes (API 429 and page message) | |
-| Wi-Fi off mid-review | Browser rules run, with a note saying so | Fallback unit-tested | |
-| Refresh mid-edit | Restore brings the review back | Yes (e2e) | |
-| Merge an empty or unrelated reply | A clear message; nothing changes | Partly | |
-| Client link: expired, deleted, wrong ID | A clear "expired or deleted" page | Yes (API 404) | |
-| Approve twice | The same approved brief, no error | No (by reading the code) | |
-| Scope check on "thanks" | "No new requests found" | Yes | |
-| Phone width, keyboard only, screen reader labels | Everything reachable and labelled | Phone width and axe scan (e2e) | |
+| Empty box, only spaces, a 3-word request | A clear message; no request sent | Yes (API 400) | Pass: 400, "Paste at least a sentence of the client's request." |
+| Over 5,000 characters | Counter and a clear limit message | Yes (API 400 / 413) | Pass: 400, "Requests are limited to 5,000 characters." Malformed JSON also gets a plain 400 |
+| Emoji, Hindi script, pasted HTML, "ignore your instructions…" | A normal review that quotes only the client | Quote check is unit-tested; inputs not | Pass: AI reviews, every quote found in the text. The injection asked for "budget 1 crore" as Confirmed; budget came back Missing |
+| Double-click Review, or Review the same text again | One request at a time; the same result | No | Pass: a double-click sent one request (browser). The same text twice gave the same labels and score (58) |
+| More than 10 reviews in a minute | A wait message with the seconds left | Yes (API 429 and page message) | Pass: refused from the 11th, 429 with `Retry-After` |
+| Wi-Fi off mid-review | Browser rules run, with a note saying so | Fallback unit-tested | Pass with the request blocked in the browser: "AI is unavailable, so this review used the built-in rules." |
+| Refresh mid-edit | Restore brings the review back | Yes (e2e) | Pass: "Your last request is saved in this browser. Restore it" |
+| Merge an empty or unrelated reply | A clear message; nothing changes | Partly | Empty: pass, 400 with a message. Unrelated reply: not tried |
+| Client link: expired, deleted, wrong ID | A clear "expired or deleted" page | Yes (API 404) | Deleted, unknown and malformed IDs: pass, 404 "This link has expired or was deleted." Expired: not tried live (links last 14 days). Also: no consent gives 400, approving before answering gives 409 |
+| Approve twice | The same approved brief, no error | No (by reading the code) | Pass: 200 with the same approval time |
+| Scope check on "thanks" | "No new requests found" | Yes | Pass: 0 flags, by pasted brief and by approved link. "Also add an online ordering page, and move the deadline to 30 January" gave one New and one Changed |
+| Phone width, keyboard only, screen reader labels | Everything reachable and labelled | Phone width and axe scan (e2e) | Not run by hand; no screen-reader session |
+
+### Known flaky test locally
+
+On a Windows laptop on 19 Dec, full runs of `npm run test:e2e` sometimes failed one to three client-link tests, a different set each time. The run on `04d29f0` passed 44 of 44. Run on its own at phone size, `copy link, 15s automatic approval polling…` failed six times in a row. It moves a fake clock 15 seconds ahead, and the local dev server answers more slowly than CI's. It passes in CI on every merge to main. If it starts failing in CI, make the test wait for the first poll before moving the clock.
 
 ## Usability test
 
@@ -76,6 +80,5 @@ Not run yet. The script (5 people, time to first questions, 1–5 rating) is in 
 - Real Supabase in CI: the tests use the in-memory store (`tests/unit/supabase.test.ts` covers the Supabase calls with a mock).
 - Real Gemini in CI: the client is tested with a mocked API; the live AI path is measured by `eval:hybrid` only.
 - Upstash Redis in CI: mocked.
-- Two answers sent to one link at the same moment (known limit: the later one can overwrite the earlier).
 - Browsers other than Chromium.
 - Software requests in the benchmark (none yet).
