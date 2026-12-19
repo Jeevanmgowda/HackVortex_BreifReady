@@ -46,6 +46,15 @@ describe("POST /api/scope-check", () => {
     expect(((await res.json()) as { flags: ScopeFlag[] }).flags).toEqual([]);
   });
 
+  it("also takes the brief itself, for a client who approved outside BriefReady", async () => {
+    const brief = { projectType: "website", confirmed: [{ field: "budget", quote: "Budget Rs 25,000" }] };
+    const res = await post({ brief, message: "Can we do it for Rs 20,000 instead?" });
+    expect(res.status).toBe(200);
+    const { flags } = (await res.json()) as { flags: ScopeFlag[] };
+    expect(flags.map((f) => `${f.field}:${f.kind}`)).toEqual(["budget:changed"]);
+    expect((await post({ brief: { projectType: "website", confirmed: [{ field: "nope", quote: "x" }] }, message: "hi" })).status).toBe(400);
+  });
+
   it("needs an approved brief, a message and a live link", async () => {
     expect((await post({ briefId: await brief(false), message: "Also add a blog" })).status).toBe(409);
     expect((await post({ briefId: await brief(true), message: "   " })).status).toBe(400);

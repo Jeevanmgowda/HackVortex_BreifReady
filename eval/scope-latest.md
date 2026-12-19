@@ -43,10 +43,13 @@ Tested on chit-chat outside the set: "Thanks, I'll also send the logo tomorrow",
 - **Other fields:** different wording is **Changed**.
 - A sentence with no checklist field that asks to add something ("also", "add", "one more", "bhi", "chahiye") is an **Other request, New**, but only if it also asks for something ("add", "need", "can you", "please", "chahiye"). This keeps "I'll also send the logo" from being flagged. One that asks to change something ("instead", "push", "move", "aage", "kam") is an **Other request, Changed**. "No change" and "koi change nahi" are never flagged.
 
+## Change request
+
+For the flags it raises, the check also drafts a short, polite reply that lists each request in the client's words (and what was agreed, for a change) and asks about the extra cost and time. It is built in code from templates, in Friendly and Formal tones, with **Copy change request** (`changeRequest` in `lib/scopeCheck.ts`).
+
 ## Known limits
 
 - Rules only. The plan's AI step for requests the rules miss is not built.
 - Scope ("the website", "the app") is not compared, because follow-ups name the project all the time.
 - One flag per field, and one per sentence for Other requests.
 - Changes written in Hinglish word order ("10 June se 25 June kar do") are missed unless they use a word like "aage" or "kam".
-- The change-request draft (Friendly and Formal) is not built. This is the plan's fallback.

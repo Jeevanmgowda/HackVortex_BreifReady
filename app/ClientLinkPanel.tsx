@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { PublicBrief } from "@/lib/briefLink";
-import type { ReviewResponse } from "@/lib/schema";
-import type { ScopeFlag } from "@/lib/scopeCheck";
+import type { Field, ReviewResponse } from "@/lib/schema";
+import { changeRequest, type ScopeFlag, type ScopeTone } from "@/lib/scopeCheck";
 
 const btn =
   "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
@@ -33,21 +33,32 @@ function storeLink(link: SavedLink | null) {
 const date = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-/** After approval: paste the client's next message to see what is outside the approved brief. */
-function ScopeCheck({ briefId }: { briefId: string }) {
+type ScopeSource = { briefId: string } | { brief: { projectType: ReviewResponse["projectType"]; confirmed: { field: Field; quote: string }[] } };
+
+export const briefSource = (review: ReviewResponse): ScopeSource => ({
+  brief: { projectType: review.projectType, confirmed: review.brief.confirmed.map(({ field, quote }) => ({ field, quote })) },
+});
+
+/** After approval: paste the client's next message to see what is outside the approved brief, and a reply asking about cost and time. */
+export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: string }) {
+  const id = useId();
   const [text, setText] = useState("");
   const [flags, setFlags] = useState<ScopeFlag[] | null>(null);
+  const [tone, setTone] = useState<ScopeTone>("friendly");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
+  const draft = flags?.length ? changeRequest(flags, tone) : "";
 
   async function check() {
     setBusy(true);
     setError("");
+    setCopied("");
     try {
       const res = await fetch("/api/scope-check", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ briefId, message: text }),
+        body: JSON.stringify({ ...source, message: text }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) setFlags(json.flags as ScopeFlag[]);
@@ -61,14 +72,23 @@ function ScopeCheck({ briefId }: { briefId: string }) {
     setBusy(false);
   }
 
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied("Change request copied");
+    } catch {
+      setCopied("Select the message and copy it");
+    }
+  }
+
   return (
-    <div data-testid="scope-check" className="space-y-2 border-t border-line/70 pt-3">
-      <h4 className="text-sm font-semibold text-ink">After approval: check a new message</h4>
-      <label htmlFor="scope-message" className="block text-sm text-muted">
+    <div data-testid="scope-check" className="space-y-2">
+      <h4 className="text-sm font-semibold text-ink">{heading}</h4>
+      <label htmlFor={`${id}-msg`} className="block text-sm text-muted">
         Paste the client&apos;s next message. BriefReady flags anything new or changed from the approved brief, in their words.
       </label>
       <textarea
-        id="scope-message"
+        id={`${id}-msg`}
         data-testid="scope-message"
         value={text}
         maxLength={5000}
@@ -77,22 +97,46 @@ function ScopeCheck({ briefId }: { briefId: string }) {
         className="w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink"
       />
       <button type="button" data-testid="scope-submit" className={secondary} disabled={busy || !text.trim()} onClick={() => void check()}>
-        Check message
+        {busy ? "Checking..." : "Check message"}
       </button>
-      <div role="status" data-testid="scope-result" className="text-sm">
+      <div role="status" data-testid="scope-result" className="space-y-2 text-sm">
         {flags?.length === 0 && <p className="text-ok">No new requests found. This message stays inside the approved brief.</p>}
         {flags && flags.length > 0 && (
-          <ul className="space-y-1.5">
-            {flags.map((f, i) => (
-              <li key={i} className="rounded-xl border border-line bg-surface p-2.5">
-                <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.kind === "new" ? "bg-warn-bg text-warn" : "bg-bad-bg text-bad"}`}>
-                  {f.kind === "new" ? "New" : "Changed"}
-                </span>
-                <span className="font-semibold text-ink">{f.title}</span>: <q className="text-ink">{f.quote}</q>
-                {f.agreed && <span className="block text-xs text-muted">Agreed: &ldquo;{f.agreed}&rdquo;</span>}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="space-y-1.5">
+              {flags.map((f, i) => (
+                <li key={i} className="rounded-xl border border-line bg-surface p-2.5">
+                  <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.kind === "new" ? "bg-warn-bg text-warn" : "bg-bad-bg text-bad"}`}>
+                    {f.kind === "new" ? "New" : "Changed"}
+                  </span>
+                  <span className="font-semibold text-ink">{f.title}</span>: <q className="text-ink">{f.quote}</q>
+                  {f.agreed && <span className="block text-xs text-muted">Agreed: &ldquo;{f.agreed}&rdquo;</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="font-semibold text-ink">Change request to send</span>
+              <div role="group" aria-label="Change request tone" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
+                {(["friendly", "formal"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    data-testid={`scope-tone-${t}`}
+                    aria-pressed={tone === t}
+                    onClick={() => setTone(t)}
+                    className={`min-h-9 rounded-full px-3 text-xs font-semibold ${tone === t ? "bg-primary text-white" : "text-ink"}`}
+                  >
+                    {t === "friendly" ? "Friendly" : "Formal"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <pre data-testid="scope-draft" className="whitespace-pre-wrap rounded-xl border border-line bg-surface p-3 font-sans text-sm text-ink">{draft}</pre>
+            <button type="button" data-testid="scope-copy" className={secondary} onClick={() => void copy()}>
+              Copy change request
+            </button>
+            {copied && <p className="text-ok">{copied}</p>}
+          </>
         )}
       </div>
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
@@ -146,6 +190,24 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
     } else setError("Couldn't check the link. Try again.");
   }
 
+  // Show the client's progress without a click: check when the panel opens, then every 20 seconds until approved.
+  const linkId = link?.id;
+  const approved = Boolean(status?.approvedAt);
+  useEffect(() => {
+    if (!linkId || approved) return;
+    let stopped = false;
+    const tick = async () => {
+      const res = await fetch(`/api/briefs/${linkId}`, { cache: "no-store" }).catch(() => null);
+      if (!stopped && res?.ok) setStatus((await res.json()) as PublicBrief);
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), 20_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [linkId, approved]);
+
   async function copyLink() {
     if (!link) return;
     try {
@@ -192,6 +254,12 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
           <button type="button" data-testid="create-link" className={primary} disabled={busy || !consent} onClick={() => void create()}>
             Create client link
           </button>
+          <details className="rounded-xl border border-line/70 bg-surface/60 p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">Client approved this brief another way? Check their next message</summary>
+            <div className="pt-2">
+              <ScopeCheck source={briefSource(review)} heading="Check a new message against this brief" />
+            </div>
+          </details>
         </>
       ) : (
         <>
@@ -236,7 +304,11 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
               )}
             </div>
           )}
-          {status?.approvedAt && <ScopeCheck briefId={link.id} />}
+          {status?.approvedAt && (
+            <div className="border-t border-line/70 pt-3">
+              <ScopeCheck source={{ briefId: link.id }} heading="After approval: check a new message" />
+            </div>
+          )}
         </>
       )}
       {message && <p role="status" className="text-sm text-ok">{message}</p>}

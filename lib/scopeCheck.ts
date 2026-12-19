@@ -65,6 +65,32 @@ function judge(field: Field, quote: string, agreed: string | undefined): ScopeKi
   return a.includes(b) || b.includes(a) || NO_CHANGE_RE.test(quote) ? null : "changed";
 }
 
+export type ScopeTone = "friendly" | "formal";
+
+const DRAFT: Record<ScopeTone, { intro: string; ask: string; close: string }> = {
+  friendly: {
+    intro: "Thanks for your message! A few of these go beyond the brief we agreed, so I'd like to check before I start on them:",
+    ask: "These will add to the cost and the time. Shall I send you an updated quote and timeline for them?",
+    close: "Thanks!",
+  },
+  formal: {
+    intro: "Thank you for your message. The following requests are outside the scope of the approved brief:",
+    ask: "These will affect the project's cost and timeline. Please confirm whether you would like a revised quotation and schedule before we proceed.",
+    close: "Kind regards",
+  },
+};
+
+/** A short change-request message to send back, built from the flags in code (no AI), quoting the client. */
+export function changeRequest(flags: ScopeFlag[], tone: ScopeTone): string {
+  const t = DRAFT[tone];
+  const lines = flags.map((f, i) => {
+    const what = f.kind === "new" ? "New" : "Change";
+    const was = f.kind === "changed" && f.agreed ? ` (we agreed: "${f.agreed}")` : "";
+    return `${i + 1}. ${what}: "${f.quote.replace(/[.!?,;:\s]+$/, "")}"${was}`;
+  });
+  return `${t.intro}\n\n${lines.join("\n")}\n\n${t.ask}\n\n${t.close}`;
+}
+
 /** Sentences of the message, each an exact substring of it. */
 function sentences(text: string): string[] {
   return text.split(/(?<=[.!?\n])/).map((s) => s.trim()).filter(Boolean);

@@ -57,6 +57,9 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await page.getByTestId("scope-submit").click();
   await expect(page.getByTestId("scope-result")).toContainText("New");
   await expect(page.getByTestId("scope-result")).toContainText("Can you also add online payments");
+  await expect(page.getByTestId("scope-draft")).toContainText("updated quote and timeline");
+  await page.getByTestId("scope-tone-formal").click();
+  await expect(page.getByTestId("scope-draft")).toContainText("outside the scope of the approved brief");
   await page.getByTestId("scope-message").fill("Thank you, all good.");
   await page.getByTestId("scope-submit").click();
   await expect(page.getByTestId("scope-result")).toContainText("No new requests found");

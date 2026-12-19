@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkScope, features, values } from "@/lib/scopeCheck";
+import { changeRequest, checkScope, features, values } from "@/lib/scopeCheck";
 
 const BRIEF = [
   { field: "scope" as const, quote: "build a website" },
@@ -78,5 +78,23 @@ describe("checkScope", () => {
   it("quotes only the client's words", () => {
     const msg = "Thanks! Also add a chat widget. And can we move the launch to 1 June?";
     for (const f of checkScope(BRIEF, msg, "website")) expect(msg).toContain(f.quote);
+  });
+});
+
+describe("changeRequest", () => {
+  const flags = checkScope(BRIEF, "Can you add UPI payments? Please make it ready by 30 May.", "website");
+
+  it("lists each request in the client's words, with what was agreed for a change", () => {
+    const friendly = changeRequest(flags, "friendly");
+    expect(friendly).toContain('1. New: "Can you add UPI payments"');
+    expect(friendly).toContain('2. Change: "ready by 30 May" (we agreed: "Ready by 20 May")');
+    expect(friendly).toMatch(/updated quote and timeline/);
+    expect(friendly.endsWith("Thanks!")).toBe(true);
+  });
+
+  it("has a formal wording", () => {
+    const formal = changeRequest(flags, "formal");
+    expect(formal).toMatch(/^Thank you for your message\. The following requests are outside the scope/);
+    expect(formal.endsWith("Kind regards")).toBe(true);
   });
 });

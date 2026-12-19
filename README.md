@@ -58,7 +58,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, coverage, build and the en
 
 **Client link.** From the Questions tab the builder ticks a consent box and creates a link (`POST /api/briefs`, valid 14 days). The client opens `/b/[id]`, answers one question per card (`POST /api/briefs/[id]/answers`) and approves the brief (`POST /api/briefs/[id]/approve`). Each answer enters the brief as the client's own words; vague answers and "not sure yet" come back as follow-up questions. Either side can delete the brief (`DELETE /api/briefs/[id]`), and expired links are deleted.
 
-**Scope check.** Once the client approves, the builder pastes the client's next message under **After approval: check a new message** (`POST /api/scope-check`). The rules compare it with the approved brief and flag each request as **New** or **Changed**, quoting the client. Nothing is stored. Only the server reads the table, using the service-role key.
+**Scope check.** Once the client approves, the builder pastes the client's next message under **After approval: check a new message** (`POST /api/scope-check`). The rules compare it with the approved brief and flag each request as **New** or **Changed**, quoting the client, then draft a change request (Friendly or Formal) asking about the extra cost and time. If the client approved another way, the same check runs against the reviewed brief from the Questions tab. Nothing is stored. Only the server reads the table, using the service-role key.
 
 The app also has `GET /api/health`, which reports whether the app and the AI are up. If the server can't be reached, the same rules and checks run in the browser. More detail is in [docs/architecture.md](docs/architecture.md).
 
