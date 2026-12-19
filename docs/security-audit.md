@@ -32,7 +32,7 @@ This is a defensive review against 30 common web-app checks. It covers code read
 | 13 | Environment variable exposure | Pass | Only `.env.example` is tracked. A scan of all git history for Google, Anthropic, AWS, GitHub and JWT key patterns found only the CI scanner's own pattern. | – |
 | 14 | SQL / NoSQL injection | Pass | All database access goes through the Supabase query builder with `.eq("id", id)`. There is no raw SQL. | – |
 | 15 | JWT | Not applicable | No tokens are issued. | – |
-| 16 | Rate limit bypass and DoS | Pass, with gap L1 | Shared Upstash limit of 10 a minute per IP on review, merge, scope check, link creation, answers, approve and delete. Bodies are capped (64 KB review, 128 KB create, 16 KB answers) and text at 5,000 characters. Gemini calls time out at 15 s. Live test: 12 requests, each with a different fake `X-Forwarded-For`, were blocked from the 11th on, because Vercel overwrites the header. | Low (L1) |
+| 16 | Rate limit bypass and DoS | Pass (L1 fixed) | Shared Upstash limit of 10 a minute per IP on review, merge, scope check, link creation, answers, approve and delete. Bodies are capped (64 KB review, 128 KB create, 16 KB answers) and text at 5,000 characters. Gemini calls time out at 15 s. Live test: 12 requests, each with a different fake `X-Forwarded-For`, were blocked from the 11th on, because Vercel overwrites the header. | Low (L1) |
 | 17 | Row-level security bypass | Pass | RLS is on for `public.briefs` with a service-role-only policy and no public read (`supabase/schema.sql`). The Supabase security advisor reports no issues. The anon key isn't used by the app. | – |
 | 18 | Predictable tokens | Pass | `crypto.randomUUID()`. There are no reset codes or OTPs. | – |
 | 19 | CSRF | Not applicable | No cookies or sessions, so a forged request carries no authority. `/share` accepts a cross-site POST, but it only fills the text box and sends nothing (L4). | Low (L4) |
@@ -44,20 +44,20 @@ This is a defensive review against 30 common web-app checks. It covers code read
 | 25 | ReDoS | Pass | Rules regexes use bounded repeats. Worst-case 5,000-character inputs (long digit runs, repeated commas, spaces, dates, Hinglish) each took 12 ms or less in a timing test. | – |
 | 26 | WebSocket hijacking | Not applicable | No WebSockets. | – |
 | 27 | Server-side template injection | Not applicable | No server templates. The one generated page (`/share`) embeds JSON-escaped text. | – |
-| 28 | Dependency vulnerabilities | Production pass; dev gap M2 | `npm audit --omit=dev`: 0. With dev tools: 10 (4 critical, 6 moderate), all in the test runner chain (vitest 3, vite, esbuild, tinypool). These are not deployed. | Medium (M2), dev only |
+| 28 | Dependency vulnerabilities | Pass (M2 fixed) | `npm audit --omit=dev`: 0. With dev tools: 10 (4 critical, 6 moderate), all in the test runner chain (vitest 3, vite, esbuild, tinypool). These are not deployed. | Medium (M2), dev only |
 | 29 | Mass assignment | Pass (by design) | Every write is parsed with an explicit Zod schema. `POST /api/briefs` stores a review sent by the builder, but it's schema-checked and redacted, and only the builder's own brief is affected. `answers`, `approvedAt` and `expiresAt` are set only by the server. | – |
 | 30 | Security misconfiguration | Pass, with gap M1 | Live headers: HSTS (2 years, preload), `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy and Permissions-Policy; no `X-Powered-By`. Errors are generic, and logs hold only error messages, never client text. Missing: CSP (M1). | Medium (M1) |
 
 ## Fix plan
 
-M1 is fixed in this PR. The rest wait for approval.
+M1, M2, L1 and L2 are fixed. L3 and L4 are accepted for the demo.
 
 | ID | Issue | Fix | Risk of the fix |
 |---|---|---|---|
-| M1 | No Content-Security-Policy (**fixed in this PR**) | Added a header in `next.config.ts`: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`. A full `script-src` policy needs a per-request nonce, which would make every page dynamic, so leave it out for now. | Low: these rules don't touch scripts or styles. |
-| M2 | Dev-only vulnerable test tools | Upgrade `vitest` and `@vitest/coverage-v8` from 3.x to 5.x, then re-run all tests. | Medium: a major version; config or mocks may need changes. |
-| L1 | `GET /api/briefs/[id]` isn't rate limited (the builder polls it every 20 s) | Add a separate, looser limit, for example 60 a minute per IP. The shared 10-a-minute limit would block normal polling. | Low |
-| L2 | Two answer submissions at the same moment can overwrite each other (noted in the code as a known shortcut) | Add a version column and update only `where version = n`, retrying once. | Low; needs a schema change |
+| M1 | No Content-Security-Policy (**fixed**, PR #90) | Added a header in `next.config.ts`: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`. A full `script-src` policy needs a per-request nonce, which would make every page dynamic, so leave it out for now. | Low: these rules don't touch scripts or styles. |
+| M2 | Dev-only vulnerable test tools (**fixed**: vitest 5, Node types 22; `npm audit` reports 0) | Upgrade `vitest` and `@vitest/coverage-v8` from 3.x to 5.x, then re-run all tests. | Medium: a major version; config or mocks may need changes. |
+| L1 | `GET /api/briefs/[id]` isn't rate limited (**fixed**: its own 60 a minute per IP) | Add a separate, looser limit, for example 60 a minute per IP. The shared 10-a-minute limit would block normal polling. | Low |
+| L2 | Two answer submissions at the same moment can overwrite each other (**fixed**: `version` column; a save applies only at the version it read, answers retry once, approval asks the client to check again) | Add a version column and update only `where version = n`, retrying once. | Low; needs a schema change |
 | L3 | Anyone with the link can approve or delete it | Accepted for the demo (it's how the client approves without a login). Later: give the builder a separate owner token for delete. | – |
 | L4 | Another site can POST to `/share` and prefill the text box | Accepted: nothing is sent until the user taps Review, and this is how the Android share sheet works. | – |
 

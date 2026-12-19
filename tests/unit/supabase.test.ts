@@ -73,6 +73,23 @@ describe("lib/supabase/server.ts", () => {
 
     result.mockReturnValueOnce({ data: null, error: null });
     expect(await getBrief(b.id)).toBeNull();
+
+    // A versioned update only matches the version it read, and says whether it saved.
+    result.mockReturnValueOnce({ data: [{ id: b.id }], error: null });
+    expect(await updateBrief(b.id, { review, answers: [], approvedAt: null }, 3)).toBe(true);
+    expect(query.update).toHaveBeenLastCalledWith(expect.objectContaining({ version: 4 }));
+    expect(query.eq).toHaveBeenLastCalledWith("version", 3);
+    result.mockReturnValueOnce({ data: [], error: null });
+    expect(await updateBrief(b.id, { review, answers: [], approvedAt: null }, 3)).toBe(false);
+  });
+
+  it("refuses a change made from an old copy of the brief", async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const b = await createBrief({ sourceText: "text", review });
+    expect(await updateBrief(b.id, { review, answers: [], approvedAt: null }, 0)).toBe(true);
+    expect(await updateBrief(b.id, { review, answers: [], approvedAt: null }, 0)).toBe(false);
+    expect((await getBrief(b.id))?.version).toBe(1);
   });
 
   it("throws with the error code only when Supabase fails", async () => {

@@ -1,5 +1,5 @@
 // Shared pieces of the /api/briefs routes.
-import { rateLimitedResponse } from "@/lib/rateLimit";
+import { rateLimitedResponse, type RateBucket } from "@/lib/rateLimit";
 import { limitRequest } from "@/lib/sharedRateLimit";
 import { getBrief, linksAvailable, type SharedBrief } from "@/lib/supabase/server";
 
@@ -23,14 +23,15 @@ export async function readJson(request: Request, maxBytes: number): Promise<unkn
   }
 }
 
+// Reading a link has its own, looser count: the builder's page checks it every 15 s and the client reloads it.
+export const READ_LIMIT: RateBucket = { name: "read", limit: 60 };
+
 /** Checks that links are on, rate limits the request, then loads a live brief, or returns the Response to send. */
-export async function openBrief(request: Request, id: string, limit = true): Promise<SharedBrief | Response> {
+export async function openBrief(request: Request, id: string, bucket?: RateBucket): Promise<SharedBrief | Response> {
   if (!linksAvailable()) return fail(503, "links_off", "Client links are not set up on this server yet.");
   if (!UUID_RE.test(id)) return gone();
-  if (limit) {
-    const retryAfter = await limitRequest(request);
-    if (retryAfter !== null) return rateLimitedResponse(retryAfter);
-  }
+  const retryAfter = await limitRequest(request, undefined, bucket);
+  if (retryAfter !== null) return rateLimitedResponse(retryAfter);
   return (await getBrief(id)) ?? gone();
 }
 
