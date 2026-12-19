@@ -195,11 +195,16 @@ function Questions({
 }) {
   if (!brief.questions.length) return null;
   const last = new Map(brief.answers.map((a) => [a.field, a.answer]));
+  const left = brief.questions.filter((q) => !q.answered).length;
+  const total = brief.questions.length;
   return (
     <form onSubmit={onSubmit} className="space-y-3" data-testid="client-questions">
-      <h2 className="font-bold text-ink">
-        {brief.questions.length} {brief.questions.length === 1 ? "question" : "questions"}
+      <h2 className="font-bold text-ink" data-testid="questions-left">
+        {left ? `${left} of ${total} ${total === 1 ? "question" : "questions"} left` : "All answered. Add detail below or approve."}
       </h2>
+      <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+        <div className="h-full rounded-full bg-ok transition-[width]" style={{ width: `${((total - left) / (total || 1)) * 100}%` }} />
+      </div>
       {brief.questions.map((q, n) => {
         const value = drafts[q.field] ?? "";
         const inputId = `answer-${q.field}`;

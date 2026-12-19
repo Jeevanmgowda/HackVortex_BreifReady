@@ -17,6 +17,8 @@ export interface MergeFieldChange {
   title: string;
   prevLabel: Label;
   nextLabel: Label;
+  /** The client's words behind the new label, if any. */
+  quote: string | null;
 }
 
 export interface MergeSummary {
@@ -54,6 +56,7 @@ export function computeMergeSummary(
         title,
         prevLabel: prevItem.label,
         nextLabel: nextItem.label,
+        quote: nextItem.label === "missing" ? null : nextItem.quote,
       });
     }
   }

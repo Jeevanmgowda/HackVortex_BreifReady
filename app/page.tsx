@@ -7,9 +7,12 @@ import { DRAFT_KEY, DRAFT_VERSION, readDraft, type SavedDraft } from "@/lib/draf
 import { DEFAULT_SETTINGS, SETTINGS_KEY, applyTheme, readSettings, saveSettings, type Settings } from "@/lib/settings";
 import SettingsDialog from "./SettingsDialog";
 import { SHARE_KEY } from "@/lib/share";
+import { MAX_TERM, TERMS_KEY, readTerms, saveTerms, termsBlock } from "@/lib/terms";
+import CompareDialog from "./CompareDialog";
 import { buildHighlightSegments } from "@/lib/highlight";
 import {
   computeMergeSummary,
+  type MergeFieldChange,
   MergeRateLimitError,
   submitAnswerMerge,
   type MergeSummary,
@@ -221,17 +224,18 @@ const note = (c: ChecklistRow, items: Item[]) => {
 const shown = (c: ChecklistRow) =>
   c.status === "confirmed" ? c.value : "To be confirmed";
 
-const briefMd = (r: ReviewResponse) =>
+const briefMd = (r: ReviewResponse, terms: string[] = []) =>
   "# Project brief (draft)\n\n" +
   r.checklist
     .map(
       (c) =>
         `- **${c.title}:** ${shown(c)}${note(c, r.items) ? ` (${note(c, r.items)})` : ""}`,
     )
-    .join("\n");
+    .join("\n") +
+  (terms.length ? `\n\n## My terms\n\n${terms.map((t) => `- ${t}`).join("\n")}` : "");
 
-const questionsText = (qs: Question[], tone: Tone) =>
-  `${TONES[tone].intro}\n\n${qs.map((q, i) => `${i + 1}. ${q.question}`).join("\n")}\n\n${TONES[tone].close}`;
+const questionsText = (qs: Question[], tone: Tone, terms: string[] = []) =>
+  `${TONES[tone].intro}\n\n${qs.map((q, i) => `${i + 1}. ${q.question}`).join("\n")}${terms.length ? `\n\n${termsBlock(terms)}` : ""}\n\n${TONES[tone].close}`;
 
 const checklistMd = (
   r: ReviewResponse,
@@ -267,6 +271,13 @@ export default function Home() {
   const [hiddenQs, setHiddenQs] = useState<Field[]>([]);
   const [origQuestions, setOrigQuestions] = useState<Record<string, string | null>>({});
   const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
+  // Each time answers change the review: when, from where, and what moved (Missing -> Confirmed, with the client's words).
+  // shortcut: kept in memory only, so a refresh clears it; store it in the draft if users ask for it later.
+  const [history, setHistory] = useState<{ at: string; source: string; prevScore: number; nextScore: number; changes: MergeFieldChange[] }[]>([]);
+  // Saved lines the freelancer sends often, and the ones added to this brief.
+  const [terms, setTerms] = useState<string[]>([]);
+  const [usedTerms, setUsedTerms] = useState<string[]>([]);
+  const [termDraft, setTermDraft] = useState("");
   const [editingQ, setEditingQ] = useState<Field | null>(null);
   const [qDraft, setQDraft] = useState("");
 
@@ -309,6 +320,7 @@ export default function Home() {
   useEffect(() => {
     const s = readSettings();
     setSettings(s);
+    setTerms(readTerms());
     setMsgTone(s.tone);
     try {
       const saved = s.keepDraft ? localStorage.getItem(DRAFT_KEY) : null;
@@ -373,7 +385,10 @@ export default function Home() {
     try {
       localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(SETTINGS_KEY);
+      localStorage.removeItem(TERMS_KEY);
     } catch {}
+    setTerms([]);
+    setUsedTerms([]);
     setSavedDraft(null);
     setSettings(DEFAULT_SETTINGS);
     setMsgTone(DEFAULT_SETTINGS.tone);
@@ -590,6 +605,7 @@ export default function Home() {
       setEditingQ(null);
       setHiddenQs([]);
       setOpenItems({});
+      setHistory([]);
       setOrigQuestions(Object.fromEntries(r.items.map((it) => [it.id, it.question])));
       announce("Review updated");
     } finally {
@@ -600,8 +616,11 @@ export default function Home() {
   }
 
   // Shared by pasted answers and answers that arrive through the client link.
-  function applyMerged(prevResult: ReviewResponse, nextResult: ReviewResponse, answersText: string) {
+  function applyMerged(prevResult: ReviewResponse, nextResult: ReviewResponse, answersText: string, source: string) {
     const summary = computeMergeSummary(prevResult, nextResult);
+    if (summary.changes.length || summary.prevScore !== summary.nextScore) {
+      setHistory((h) => [...h, { at: new Date().toISOString(), source, prevScore: summary.prevScore, nextScore: summary.nextScore, changes: summary.changes }]);
+    }
     setResult(nextResult);
     setMergedAnswers(answersText);
     setMergeSummary(summary);
@@ -626,7 +645,7 @@ export default function Home() {
   // The client answered through the link: update the score, items and questions as if the answers were pasted.
   function applyClientAnswers(nextResult: ReviewResponse, answersText: string) {
     if (!result) return;
-    applyMerged(result, nextResult, answersText);
+    applyMerged(result, nextResult, answersText, "Client link");
     announce("Client answers added to the review");
     setToast("Client answers added to the review");
     setTimeout(() => setToast(""), 2500);
@@ -658,7 +677,7 @@ export default function Home() {
         projectType: prevResult.projectType,
       });
 
-      applyMerged(prevResult, nextResult, answersText);
+      applyMerged(prevResult, nextResult, answersText, "Pasted answers");
       announce("Review updated");
       requestAnimationFrame(() => {
         mergeSummaryRef.current?.focus();
@@ -692,8 +711,8 @@ export default function Home() {
   function download() {
     if (!result) return;
     const md = [
-      briefMd(result),
-      "## Questions for the client\n\n" + questionsText(orderedQs, msgTone),
+      briefMd(result, usedTerms),
+      "## Questions for the client\n\n" + questionsText(orderedQs, msgTone, usedTerms),
       checklistMd(result, checkedFields),
     ].join("\n\n");
     const a = document.createElement("a");
@@ -775,7 +794,7 @@ export default function Home() {
     {
       id: "copy-questions-button",
       label: "Copy questions",
-      run: () => result && void copy(questionsText(orderedQs, msgTone), "Questions copied"),
+      run: () => result && void copy(questionsText(orderedQs, msgTone, usedTerms), "Questions copied"),
     },
     {
       id: "copy-checklist-button",
@@ -888,6 +907,14 @@ export default function Home() {
             </ul>
           </details>
           )}
+          <CompareDialog
+            onUse={(t) => {
+              setText(t);
+              setEditing(true);
+              setError(null);
+              setTimeout(() => document.getElementById("req")?.focus(), 0);
+            }}
+          />
           <SettingsDialog settings={settings} onChange={changeSettings} onClearAll={clearDevice} />
         </div>
       </header>
@@ -1262,6 +1289,7 @@ export default function Home() {
                             →
                           </span>
                           <Badge label={ch.nextLabel} />
+                          {ch.quote && <q className="text-muted">{ch.quote}</q>}
                         </li>
                       ))}
                     </ul>
@@ -1678,6 +1706,31 @@ export default function Home() {
                         </div>
                       ))}
                     </dl>
+                    {history.length > 0 && (
+                      <section data-testid="brief-history" className="space-y-2">
+                        <h4 className="text-sm font-bold">History</h4>
+                        <ol className="space-y-2">
+                          {[...history].reverse().map((h) => (
+                            <li key={h.at} className="rounded-2xl border border-line/70 p-3 text-sm">
+                              <p className="text-xs text-muted">
+                                {new Date(h.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}, {h.source}. Score {h.prevScore} → {h.nextScore}
+                              </p>
+                              <ul className="mt-1.5 space-y-1">
+                                {h.changes.map((ch) => (
+                                  <li key={ch.field} className="flex flex-wrap items-center gap-2">
+                                    <span className="font-semibold">{ch.title}:</span>
+                                    <Badge label={ch.prevLabel} />
+                                    <span aria-hidden="true" className="text-muted">→</span>
+                                    <Badge label={ch.nextLabel} />
+                                    {ch.quote && <q className="text-muted">{ch.quote}</q>}
+                                  </li>
+                                ))}
+                              </ul>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    )}
                   </>
                 )}
 
@@ -1777,7 +1830,7 @@ export default function Home() {
                           <button
                             type="button"
                             data-testid="questions-copy-button"
-                            onClick={() => void copy(questionsText(orderedQs, msgTone), "Questions copied")}
+                            onClick={() => void copy(questionsText(orderedQs, msgTone, usedTerms), "Questions copied")}
                             className={`${secondary} gap-2`}
                           >
                             <Icon name="copy" className="size-4" />
@@ -1914,13 +1967,89 @@ export default function Home() {
                       ))}
                     </ol>
                     {result.questions.length > 0 && (
-                      <p data-testid="tone-close" className="text-sm text-ink">{TONES[msgTone].close}</p>
+                      <>
+                        {usedTerms.length > 0 && (
+                          <div data-testid="terms-preview" className="text-sm text-ink">
+                            <p>From my side:</p>
+                            <ul className="list-disc pl-5">
+                              {usedTerms.map((t) => (
+                                <li key={t}>{t}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        <p data-testid="tone-close" className="text-sm text-ink">{TONES[msgTone].close}</p>
+                      </>
                     )}
                     {result.questions.length === 0 && (
                       <p className="text-sm">
                         Nothing left to ask: every item is confirmed.
                       </p>
                     )}
+
+                    <section data-testid="my-terms" className="space-y-2 rounded-2xl border border-line/70 p-3.5">
+                      <h4 className="text-sm font-semibold text-ink">Your terms</h4>
+                      {terms.length === 0 && (
+                        <p className="text-xs text-muted">Save lines you send often. Tap one to add it to this message.</p>
+                      )}
+                      {terms.length > 0 && (
+                        <ul className="flex flex-wrap gap-1.5">
+                          {terms.map((t, n) => {
+                            const used = usedTerms.includes(t);
+                            return (
+                              <li key={t} className={`flex items-center rounded-full border ${used ? "border-primary bg-primary/15" : "border-line"}`}>
+                                <button
+                                  type="button"
+                                  data-testid={`term-${n}`}
+                                  aria-pressed={used}
+                                  onClick={() => setUsedTerms((u) => (used ? u.filter((x) => x !== t) : [...u, t]))}
+                                  className="min-h-9 cursor-pointer pl-3 pr-1 text-left text-xs font-semibold text-ink"
+                                >
+                                  {used ? "✓ " : "+ "}
+                                  {t}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete saved term: ${t}`}
+                                  onClick={() => {
+                                    setTerms(saveTerms(terms.filter((x) => x !== t)));
+                                    setUsedTerms((u) => u.filter((x) => x !== t));
+                                  }}
+                                  className="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted hover:text-bad"
+                                >
+                                  ×
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      <form
+                        className="flex gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const t = termDraft.trim();
+                          if (!t) return;
+                          setTerms(saveTerms([...terms, t]));
+                          setUsedTerms((u) => (u.includes(t) ? u : [...u, t]));
+                          setTermDraft("");
+                        }}
+                      >
+                        <label htmlFor="term-input" className="sr-only">New term</label>
+                        <input
+                          id="term-input"
+                          data-testid="term-input"
+                          value={termDraft}
+                          maxLength={MAX_TERM}
+                          onChange={(e) => setTermDraft(e.target.value)}
+                          placeholder="2 revision rounds included"
+                          className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm"
+                        />
+                        <button type="submit" data-testid="term-add" disabled={!termDraft.trim()} className={secondary}>
+                          Save
+                        </button>
+                      </form>
+                    </section>
 
                     {result.questions.length > 0 ? (
                       <ClientLinkPanel key={reviewed} text={reviewed} review={result} onAnswers={applyClientAnswers} />
@@ -2010,7 +2139,7 @@ export default function Home() {
           type="button"
           data-testid="copy-brief-button"
           disabled={!result}
-          onClick={() => result && void copy(briefMd(result), "Brief copied")}
+          onClick={() => result && void copy(briefMd(result, usedTerms), "Brief copied")}
           className={`${primary} max-sm:flex-1`}
         >
           Copy brief
@@ -2091,14 +2220,14 @@ export default function Home() {
       </div>
     </div>
     {result && (
-      <PrintBrief result={result} questions={orderedQs} toneIntro={TONES[msgTone].intro} />
+      <PrintBrief result={result} questions={orderedQs} toneIntro={TONES[msgTone].intro} terms={usedTerms} />
     )}
     </>
   );
 }
 
 /** Only shown when printing ("Save as PDF"): the brief, score, open items and the questions as sent. */
-function PrintBrief({ result, questions, toneIntro }: { result: ReviewResponse; questions: Question[]; toneIntro: string }) {
+function PrintBrief({ result, questions, toneIntro, terms }: { result: ReviewResponse; questions: Question[]; toneIntro: string; terms: string[] }) {
   const open = result.checklist.filter((c) => c.status !== "confirmed");
   return (
     <article data-testid="print-brief" className="hidden text-ink print:block">
@@ -2137,6 +2266,16 @@ function PrintBrief({ result, questions, toneIntro }: { result: ReviewResponse; 
               <li key={q.field}>{q.question}</li>
             ))}
           </ol>
+        </>
+      )}
+      {terms.length > 0 && (
+        <>
+          <h2 className="mt-6 text-lg font-bold">My terms</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {terms.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
         </>
       )}
       <p className="mt-8 text-xs text-muted">Draft for review. Check every item before sending.</p>
