@@ -89,6 +89,38 @@ The server strips emails and phone numbers before calling Google Gemini, checks 
 
 ---
 
+## 3b. Client link and scope check (Round 3)
+
+```mermaid
+flowchart LR
+  B["Builder, Questions tab<br/>app/ClientLinkPanel.tsx"] -- "consent ticked" --> C["POST /api/briefs"]
+  C --> S[("Supabase table briefs<br/>(in memory without keys, dev only)")]
+  CL["Client page /b/[id]<br/>app/b/[id]/ClientBrief.tsx"] --> G["GET /api/briefs/[id]<br/>open questions only"]
+  CL --> A["POST /api/briefs/[id]/answers<br/>lib/briefLink.ts applyAnswers"]
+  CL --> AP["POST /api/briefs/[id]/approve"]
+  G --> S
+  A --> S
+  AP --> S
+  B -- "polls" --> G
+  B -- "client's next message" --> SC["POST /api/scope-check<br/>lib/scopeCheck.ts (rules only)"]
+  SC -- "briefId" --> S
+```
+
+| Step | What happens | Source |
+| --- | --- | --- |
+| Create link | Needs `consent: true`. Emails and phone numbers are masked, then the request and its review are stored under a random UUID that expires in 14 days. Expired rows are deleted each time a link is created | `app/api/briefs/route.ts`, `lib/supabase/server.ts` (`createBrief`, `LINK_DAYS`) |
+| Client view | Returns only the open questions and the confirmed brief; never the builder's notes or the original request. 404 once expired or deleted | `lib/briefLink.ts` (`publicView`, `openQuestions`) |
+| Answers | Up to 500 characters each. The rules extractor reads the answer; if it finds nothing for that field, the whole answer becomes the quote. Vague words still make it Unclear, which brings back a follow-up question. Each answer is kept with its time (the dated record) | `lib/briefLink.ts` (`applyAnswers`) |
+| Builder update | The builder's page polls the link and merges the answers into its review the same way the server does, so the score, items and questions move | `lib/briefLink.ts` (`reviewWithAnswers`) |
+| Approve | Allowed once every open question has an answer (else HTTP `409`). Approving twice returns the same approved brief; an answer after approval gets `409`. Every link route is rate limited and returns 404 for an expired, deleted or wrong ID | `app/api/briefs/[id]/approve/route.ts` |
+| Delete | Either side; removes the row | `DELETE /api/briefs/[id]` |
+| Scope check | Takes an approved link's ID, or the brief itself (approved outside BriefReady). Flags each request in the new message as **New** or **Changed**, quoting the client, and drafts a change request. Stores nothing | `app/api/scope-check/route.ts`, `lib/scopeCheck.ts` |
+| Storage rules | Row-level security on; only the server's service-role key can read or write. No public policy | `supabase/schema.sql` |
+
+The `briefs` table holds `id`, `created_at`, `expires_at`, `approved_at`, `redacted_input`, `clarity_score`, `mode_used`, `brief_json` and `answers` (a list of `{field, question, answer, at}`).
+
+---
+
 ## 4. Layers and boundary rules
 
 ```mermaid
@@ -129,5 +161,6 @@ The codebase separates the browser interface, API route handlers, pure verificat
 | Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear` = half weight, `missing` = `0`, rounded; bands: `>= 80` with no `unclear` item Ready, `40–79` (or `>= 80` with any `unclear` item) Needs answers, `< 40` Not ready; the score's colour follows the band | `lib/brief/clarity.ts:4-39` |
 | Follow-up questions | `0` to `8` questions (`.slice(0, 8)`), at most 1 per non-confirmed field, ranked by `impactWeight * fieldWeight * labelBoost` (`scope`/`cost`=3, `timeline`=2; `missing`=1.0, `unclear`=0.8) | `lib/brief/assemble.ts:16-20,89-118` |
 | Output contract | Final `ReviewResponse` validated via `ReviewResponse.parse(...)` (Zod) | `lib/review.ts:36`, `lib/schema.ts:93-100` |
-| Persistence | Browser `localStorage` draft (`"briefready-draft"`); nothing persisted on server | `app/page.tsx:12,123-143`, `app/api/review/route.ts:59,69` |
+| Persistence | Browser `localStorage` draft (`"briefready-draft"`), unless turned off in Settings. A review is stored on the server only when the builder creates a client link (consent required, 14 days, deletable); see section 3b | `lib/draft.ts`, `lib/supabase/server.ts` |
+| Known limits | Two answers sent to one link at the same moment can overwrite each other; in-memory links (no Supabase keys) vanish on restart; project type is guessed from keyword counts | `shortcut:` comments in `app/api/briefs/[id]/answers/route.ts`, `lib/supabase/server.ts`, `lib/verify/checklist.ts` |
 | Health check | `GET /api/health` returns `{ ok: true, status: "healthy", llm: boolean, timestamp }` | `app/api/health/route.ts:3-5` |

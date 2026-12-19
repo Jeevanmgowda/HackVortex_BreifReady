@@ -4,6 +4,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("a vague request becomes an approved brief through the client's link", async ({ page, context }, testInfo) => {
+  // The whole journey, two pages and two axe scans: over 30 s when a cold dev server compiles every route.
+  test.slow();
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
