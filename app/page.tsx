@@ -1949,6 +1949,14 @@ export default function Home() {
         <span className="ml-auto text-xs text-muted max-sm:hidden">
           {draftSaved ? "Draft saved in this browser" : ""}
         </span>
+        <a
+          href="https://github.com/Jeevanmgowda/HackVortex_BreifReady/blob/main/eval/benchmark.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
+        >
+          How accurate is this?
+        </a>
       </footer>
       )}
 

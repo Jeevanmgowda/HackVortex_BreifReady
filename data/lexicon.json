@@ -146,6 +146,51 @@
       "term": "small budget",
       "field": "budget",
       "reason": "\"small budget\" gives no amount."
+    },
+    {
+      "term": "jaldi",
+      "field": "deadline",
+      "reason": "\"jaldi\" gives no calendar date."
+    },
+    {
+      "term": "fatafat",
+      "field": "deadline",
+      "reason": "\"fatafat\" gives no calendar date."
+    },
+    {
+      "term": "ekdum simple",
+      "field": "features",
+      "reason": "\"ekdum simple\" does not say which features are in or out."
+    },
+    {
+      "term": "simple sa",
+      "field": "features",
+      "reason": "\"simple sa\" does not say which features are in or out."
+    },
+    {
+      "term": "kuch bhi chalega",
+      "field": "features",
+      "reason": "\"kuch bhi chalega\" leaves the scope and features unstated."
+    },
+    {
+      "term": "accha sa",
+      "field": "design_refs",
+      "reason": "\"accha sa\" has no agreed meaning; it needs example sites."
+    },
+    {
+      "term": "acha sa",
+      "field": "design_refs",
+      "reason": "\"acha sa\" has no agreed meaning; it needs example sites."
+    },
+    {
+      "term": "sasta",
+      "field": "budget",
+      "reason": "\"sasta\" gives no amount."
+    },
+    {
+      "term": "kam budget",
+      "field": "budget",
+      "reason": "\"kam budget\" gives no amount."
     }
   ]
 }
