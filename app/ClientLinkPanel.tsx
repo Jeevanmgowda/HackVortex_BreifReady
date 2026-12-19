@@ -2,8 +2,8 @@
 
 import { readSettings } from "@/lib/settings";
 
-import { useEffect, useId, useState } from "react";
-import type { PublicBrief } from "@/lib/briefLink";
+import { useEffect, useId, useRef, useState } from "react";
+import { reviewWithAnswers, type PublicBrief } from "@/lib/briefLink";
 import type { Field, ReviewResponse } from "@/lib/schema";
 import { changeRequest, type ScopeFlag, type ScopeTone } from "@/lib/scopeCheck";
 
@@ -152,7 +152,19 @@ export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: 
 }
 
 /** The builder sends the client one link; the client answers there and approves. */
-export function ClientLinkPanel({ text, review }: { text: string; review: ReviewResponse }) {
+export function ClientLinkPanel({
+  text,
+  review,
+  onAnswers,
+}: {
+  text: string;
+  review: ReviewResponse;
+  /** Called with the review updated by the client's answers, each time new ones arrive. */
+  onAnswers?: (updated: ReviewResponse, answersText: string) => void;
+}) {
+  // The review as it was when this link was made: answers are always merged onto it, never onto an already-updated one.
+  const [base] = useState(review);
+  const applied = useRef(0);
   const [consent, setConsent] = useState(false);
   const [link, setLinkState] = useState(() => savedLink(text));
   const setLink = (l: Omit<SavedLink, "text"> | null) => {
@@ -214,6 +226,13 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
       clearInterval(timer);
     };
   }, [linkId, approved]);
+
+  const answers = status?.answers;
+  useEffect(() => {
+    if (!answers || !onAnswers || answers.length <= applied.current) return;
+    applied.current = answers.length;
+    onAnswers(reviewWithAnswers(text, base, answers), answers.map((a) => a.answer).join("\n"));
+  }, [answers, onAnswers, text, base]);
 
   async function remove() {
     if (!link || !window.confirm("Delete the link, the stored brief and the client's answers?")) return;

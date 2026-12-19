@@ -10,6 +10,8 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await page.reload();
 
   await page.getByTestId("try-example-button").click();
+  const score = page.getByTestId("clarity-score-text").or(page.getByTestId("mobile-sticky-clarity")).filter({ visible: true }).first();
+  await expect(score).toContainText("21");
   await page.getByRole("tab", { name: /Questions/ }).click();
 
   const create = page.getByTestId("create-link");
@@ -61,6 +63,10 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await expect(page.getByTestId("link-status")).toContainText("Approved by the client");
   await expect(page.getByTestId("approved-brief-link")).toHaveAttribute("href", url);
   await expect(page.getByTestId("link-status")).toContainText("15000 rupees");
+  // The client's answers update the builder's own review: a higher score, and the budget is no longer asked.
+  await expect(page.getByTestId("toast-item")).toHaveText("Client answers added to the review");
+  await expect.poll(async () => Number((await score.innerText()).match(/\d+/)?.[0])).toBeGreaterThan(21);
+  await expect(page.locator('[data-testid="question-budget"]')).toHaveCount(0);
 
   // After approval, a follow-up message is checked against the approved brief.
   await page.getByTestId("scope-message").fill("Thanks! Can you also add online payments?");

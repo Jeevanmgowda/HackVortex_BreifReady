@@ -2,7 +2,7 @@
 import { mergeReview } from "@/lib/mergeClient";
 import { redactPII } from "@/lib/redact";
 import { reviewRules } from "@/lib/review";
-import type { Field, Item } from "@/lib/schema";
+import type { Field, Item, ReviewResponse } from "@/lib/schema";
 import type { BriefUpdate, ClientAnswer, SharedBrief } from "@/lib/supabase/server";
 import { checklistFor, verifyVague } from "@/lib/verify";
 
@@ -93,4 +93,14 @@ export function applyAnswers(b: SharedBrief, input: { field: Field; answer: stri
   const answerItems = fresh.map((a) => itemFor(a.field, a.answer, type));
   const review = mergeReview(b.sourceText, fresh.map((a) => a.answer).join("\n"), answerItems, b.review.items, b.review.modeUsed, type);
   return { review, answers: [...b.answers, ...fresh], approvedAt: null };
+}
+
+/**
+ * The builder's review with the client's link answers merged in, the same way the server merges them.
+ * Always start from the review as it was when the link was made, so polling never applies an answer twice.
+ */
+export function reviewWithAnswers(sourceText: string, review: ReviewResponse, answers: ClientAnswer[]): ReviewResponse {
+  if (!answers.length) return review;
+  const base: SharedBrief = { id: "", createdAt: "", expiresAt: "", approvedAt: null, sourceText, review, answers: [] };
+  return applyAnswers(base, answers.map(({ field, answer }) => ({ field, answer }))).review;
 }
