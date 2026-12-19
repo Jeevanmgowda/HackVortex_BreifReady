@@ -14,6 +14,7 @@
     "test:coverage": "vitest run --coverage",
     "eval": "vitest run eval/accuracy.test.ts",
     "eval:hybrid": "node eval/hybrid.mjs",
+    "eval:scope": "vitest run eval/scope.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

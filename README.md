@@ -41,6 +41,7 @@ All are optional. Put them in `.env.local`, which git ignores.
 | `npm run test:coverage` | The same, with line coverage of `lib/` (CI fails below 90%) |
 | `npx playwright install chromium`, then `npm run test:e2e` | End-to-end tests at desktop and phone sizes, with an axe accessibility scan. Starts its own server on port 3100 with the AI turned off |
 | `npm run eval` | Rules engine accuracy on the 12 labelled requests in `eval/corpus/` |
+| `npm run eval:scope` | Scope-change check on 30 labelled follow-up messages (`eval/corpus/scope.json`); results in `eval/scope-latest.md` |
 | `npm run eval:hybrid` | AI-path accuracy against the live site; `BASE_URL=http://localhost:3000 npm run eval:hybrid` runs it against your local server |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, coverage, build and the end-to-end tests on every pull request.
@@ -55,7 +56,9 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, coverage, build and the en
 
 `POST /api/merge` does the same for a client's reply pasted by the builder.
 
-**Client link.** From the Questions tab the builder ticks a consent box and creates a link (`POST /api/briefs`, valid 14 days). The client opens `/b/[id]`, answers one question per card (`POST /api/briefs/[id]/answers`) and approves the brief (`POST /api/briefs/[id]/approve`). Each answer enters the brief as the client's own words; vague answers and "not sure yet" come back as follow-up questions. Either side can delete the brief (`DELETE /api/briefs/[id]`), and expired links are deleted. Only the server reads the table, using the service-role key.
+**Client link.** From the Questions tab the builder ticks a consent box and creates a link (`POST /api/briefs`, valid 14 days). The client opens `/b/[id]`, answers one question per card (`POST /api/briefs/[id]/answers`) and approves the brief (`POST /api/briefs/[id]/approve`). Each answer enters the brief as the client's own words; vague answers and "not sure yet" come back as follow-up questions. Either side can delete the brief (`DELETE /api/briefs/[id]`), and expired links are deleted.
+
+**Scope check.** Once the client approves, the builder pastes the client's next message under **After approval: check a new message** (`POST /api/scope-check`). The rules compare it with the approved brief and flag each request as **New** or **Changed**, quoting the client. Nothing is stored. Only the server reads the table, using the service-role key.
 
 The app also has `GET /api/health`, which reports whether the app and the AI are up. If the server can't be reached, the same rules and checks run in the browser. More detail is in [docs/architecture.md](docs/architecture.md).
 
@@ -63,7 +66,7 @@ The app also has `GET /api/health`, which reports whether the app and the AI are
 
 | Path | Contents |
 |---|---|
-| `app/` | The builder's page (`page.tsx`), the client's page (`b/[id]`) and the API routes (`api/review`, `api/merge`, `api/health`, `api/briefs`) |
+| `app/` | The builder's page (`page.tsx`), the client's page (`b/[id]`) and the API routes (`api/review`, `api/merge`, `api/health`, `api/briefs`, `api/scope-check`) |
 | `lib/` | Shared logic that runs on the server and in the browser: rules extractor, verification checks, brief and score, merge, redaction, rate limit |
 | `lib/llm/` | Gemini client and prompt (server only) |
 | `data/` | Checklists, vague-word list, sample requests and page copy |

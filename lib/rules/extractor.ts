@@ -16,7 +16,7 @@ const r = (s: string) => new RegExp(s, "i");
 const isContentDeliveryClause = (clause: string) =>
   /\b(?:photos?|images?|pictures?|text|copy|content|menu|logo|assets?|materials?|files?)\b/i.test(clause) &&
   !/\b(?:website|site|landing page|web ?app|launch|live|go live)\b/i.test(clause);
-const FEATURE = "(?:book(?:ing)?|appointment|registration|payments?|upi|donations?|log ?in|sign ?up|forms?|upload|e-?commerce|cart|checkout|map)";
+export const FEATURE = "(?:book(?:ing)?|appointment|registration|payments?|upi|donations?|log ?in|sign ?up|forms?|upload|e-?commerce|cart|checkout|map)";
 const HEDGE = "(?:maybe|might|possibly|optional(?:ly)?|if possible)";
 const CONTENT_OBJ = "\\b(?:copy|content|text|photos?|images?|pictures?|menu|details|info(?:rmation)?|assets?|materials?|write-?ups?|articles?|blogs?|posters?|event list)\\b";
 

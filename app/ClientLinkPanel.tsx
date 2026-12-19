@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { PublicBrief } from "@/lib/briefLink";
 import type { ReviewResponse } from "@/lib/schema";
+import type { ScopeFlag } from "@/lib/scopeCheck";
 
 const btn =
   "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors active:translate-y-px disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
@@ -31,6 +32,73 @@ function storeLink(link: SavedLink | null) {
 
 const date = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** After approval: paste the client's next message to see what is outside the approved brief. */
+function ScopeCheck({ briefId }: { briefId: string }) {
+  const [text, setText] = useState("");
+  const [flags, setFlags] = useState<ScopeFlag[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function check() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/scope-check", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ briefId, message: text }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) setFlags(json.flags as ScopeFlag[]);
+      else {
+        setFlags(null);
+        setError(json.message ?? "Couldn't check the message. Try again.");
+      }
+    } catch {
+      setError("Couldn't reach BriefReady. Check your connection and try again.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div data-testid="scope-check" className="space-y-2 border-t border-line/70 pt-3">
+      <h4 className="text-sm font-semibold text-ink">After approval: check a new message</h4>
+      <label htmlFor="scope-message" className="block text-sm text-muted">
+        Paste the client&apos;s next message. BriefReady flags anything new or changed from the approved brief, in their words.
+      </label>
+      <textarea
+        id="scope-message"
+        data-testid="scope-message"
+        value={text}
+        maxLength={5000}
+        rows={3}
+        onChange={(e) => setText(e.target.value)}
+        className="w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink"
+      />
+      <button type="button" data-testid="scope-submit" className={secondary} disabled={busy || !text.trim()} onClick={() => void check()}>
+        Check message
+      </button>
+      <div role="status" data-testid="scope-result" className="text-sm">
+        {flags?.length === 0 && <p className="text-ok">No new requests found. This message stays inside the approved brief.</p>}
+        {flags && flags.length > 0 && (
+          <ul className="space-y-1.5">
+            {flags.map((f, i) => (
+              <li key={i} className="rounded-xl border border-line bg-surface p-2.5">
+                <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.kind === "new" ? "bg-warn-bg text-warn" : "bg-bad-bg text-bad"}`}>
+                  {f.kind === "new" ? "New" : "Changed"}
+                </span>
+                <span className="font-semibold text-ink">{f.title}</span>: <q className="text-ink">{f.quote}</q>
+                {f.agreed && <span className="block text-xs text-muted">Agreed: &ldquo;{f.agreed}&rdquo;</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+    </div>
+  );
+}
 
 /** The builder sends the client one link; the client answers there and approves. */
 export function ClientLinkPanel({ text, review }: { text: string; review: ReviewResponse }) {
@@ -168,6 +236,7 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
               )}
             </div>
           )}
+          {status?.approvedAt && <ScopeCheck briefId={link.id} />}
         </>
       )}
       {message && <p role="status" className="text-sm text-ok">{message}</p>}

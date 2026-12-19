@@ -52,6 +52,17 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await expect(page.getByTestId("link-status")).toContainText("Approved by the client");
   await expect(page.getByTestId("link-status")).toContainText("15000 rupees");
 
+  // After approval, a follow-up message is checked against the approved brief.
+  await page.getByTestId("scope-message").fill("Thanks! Can you also add online payments?");
+  await page.getByTestId("scope-submit").click();
+  await expect(page.getByTestId("scope-result")).toContainText("New");
+  await expect(page.getByTestId("scope-result")).toContainText("Can you also add online payments");
+  await page.getByTestId("scope-message").fill("Thank you, all good.");
+  await page.getByTestId("scope-submit").click();
+  await expect(page.getByTestId("scope-result")).toContainText("No new requests found");
+  const builderAxe = await new AxeBuilder({ page }).include("[data-testid=scope-check]").analyze();
+  expect(builderAxe.violations.map((v) => v.id)).toEqual([]);
+
   // Deleting removes it for both sides.
   page.once("dialog", (d) => void d.accept());
   await page.getByTestId("delete-link").click();
