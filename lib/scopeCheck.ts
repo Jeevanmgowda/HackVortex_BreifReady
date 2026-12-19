@@ -65,18 +65,23 @@ function judge(field: Field, quote: string, agreed: string | undefined): ScopeKi
   return a.includes(b) || b.includes(a) || NO_CHANGE_RE.test(quote) ? null : "changed";
 }
 
-export type ScopeTone = "friendly" | "formal";
+export type ScopeTone = "friendly" | "formal" | "whatsapp";
 
 const DRAFT: Record<ScopeTone, { intro: string; ask: string; close: string }> = {
   friendly: {
-    intro: "Thanks for your message! A few of these go beyond the brief we agreed, so I'd like to check before I start on them:",
-    ask: "These will add to the cost and the time. Shall I send you an updated quote and timeline for them?",
+    intro: "Thanks for your message! Happy to help with these. A few of them go beyond the brief we agreed, so I'd like to check with you before I start:",
+    ask: "These will add to the cost and the time. Shall I send you an updated quote and timeline for them? Everything else stays as agreed.",
     close: "Thanks!",
   },
   formal: {
     intro: "Thank you for your message. The following requests are outside the scope of the approved brief:",
-    ask: "These will affect the project's cost and timeline. Please confirm whether you would like a revised quotation and schedule before we proceed.",
+    ask: "These will affect the project's cost and timeline. Please confirm whether you would like a revised quotation and schedule before we proceed. The rest of the brief is unchanged.",
     close: "Kind regards",
+  },
+  whatsapp: {
+    intro: "Hi! Got your message. These are outside what we agreed:",
+    ask: "They'll add some cost and time. Shall I send a revised quote?",
+    close: "Thanks!",
   },
 };
 

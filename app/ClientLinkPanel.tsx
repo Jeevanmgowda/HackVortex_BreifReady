@@ -117,7 +117,7 @@ export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="font-semibold text-ink">Change request to send</span>
               <div role="group" aria-label="Change request tone" className="flex rounded-full bg-canvas p-1 ring-1 ring-line">
-                {(["friendly", "formal"] as const).map((t) => (
+                {(["friendly", "formal", "whatsapp"] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -126,7 +126,7 @@ export function ScopeCheck({ source, heading }: { source: ScopeSource; heading: 
                     onClick={() => setTone(t)}
                     className={`min-h-9 rounded-full px-3 text-xs font-semibold ${tone === t ? "bg-primary text-white" : "text-ink"}`}
                   >
-                    {t === "friendly" ? "Friendly" : "Formal"}
+                    {{ friendly: "Friendly", formal: "Formal", whatsapp: "WhatsApp" }[t]}
                   </button>
                 ))}
               </div>

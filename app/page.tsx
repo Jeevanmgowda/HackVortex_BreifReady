@@ -31,20 +31,25 @@ type Mode = "hybrid" | "rules";
 type Tab = "items" | "brief" | "checklist" | "questions";
 const MAX = 5000;
 const TABS: Tab[] = ["items", "brief", "checklist", "questions"];
-type Tone = "friendly" | "formal";
+type Tone = "friendly" | "formal" | "whatsapp";
 // Tone changes the wording around the questions only, never the questions themselves.
 const PROJECT_TYPES: Record<ProjectType, string> = { website: "Website", software: "Software / web app" };
 
 const TONES: Record<Tone, { label: string; intro: string; close: string }> = {
   friendly: {
     label: "Friendly",
-    intro: "Thanks for reaching out. A few quick questions so I can give you an accurate quote:",
-    close: "Thanks!",
+    intro: "Hi! Thanks for reaching out. Before I send a quote, a few quick questions so I can price it right and avoid surprises later:",
+    close: "Once I have these, I'll send you a clear quote and timeline. Thanks!",
   },
   formal: {
     label: "Formal",
-    intro: "Thank you for your enquiry. To prepare an accurate quotation, could you please clarify the following points?",
+    intro: "Thank you for your enquiry. To prepare an accurate quotation and timeline, could you please confirm the following points?",
     close: "Kind regards",
+  },
+  whatsapp: {
+    label: "WhatsApp",
+    intro: "Hi! A few quick questions before I share the quote:",
+    close: "Reply when you can, I'll send the quote right after.",
   },
 };
 
@@ -850,7 +855,7 @@ export default function Home() {
         {/* Request */}
         <section
           aria-labelledby="req-h"
-          className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
+          className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2
@@ -889,7 +894,7 @@ export default function Home() {
                   }
                 }}
                 placeholder="Paste the client's message here, exactly as they sent it."
-                className="min-h-64 flex-1 resize-none rounded-2xl border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none"
+                className="h-56 resize-y rounded-2xl lg:h-72 border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none"
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "req-tip req-count input-error" : "req-tip req-count"}
               />
@@ -978,7 +983,7 @@ export default function Home() {
             >
               {loading && <Icon name="loader" className="size-4 animate-spin" />}
               {loading
-                ? "Reading the request..."
+                ? "Reviewing..."
                 : stale
                   ? "Review again"
                   : "Review request"}
@@ -1241,7 +1246,7 @@ export default function Home() {
                 role="tabpanel"
                 aria-labelledby={`tab-${tab}`}
                 tabIndex={0}
-                className="mt-3 flex-1 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-22rem)]"
+                className="mt-3 flex-1 space-y-2"
               >
                 {tab === "items" && (
                   <>
@@ -1848,6 +1853,7 @@ export default function Home() {
         </section>
       </main>
 
+      {result && (
       <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-line/70 bg-surface/85 px-4 py-3 backdrop-blur sm:px-8">
         <button
           type="button"
@@ -1908,6 +1914,7 @@ export default function Home() {
           {draftSaved ? "Draft saved in this browser" : ""}
         </span>
       </footer>
+      )}
 
       <div
         role="status"
