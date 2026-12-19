@@ -16,7 +16,7 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await expect(create).toBeDisabled();
   await page.getByTestId("link-consent").check();
   await create.click();
-  const url = await page.getByTestId("client-link-url").inputValue();
+  const url = (await page.getByTestId("client-link-url").getAttribute("href")) ?? "";
   expect(url).toMatch(/\/b\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId("whatsapp-link")).toHaveAttribute("href", new RegExp(`^https://wa\\.me/\\?text=.*${encodeURIComponent(url).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 
@@ -56,7 +56,7 @@ test("a vague request becomes an approved brief through the client's link", asyn
   await page.reload();
   await page.getByTestId("restore-draft-button").click();
   await page.getByRole("tab", { name: /Questions/ }).click();
-  await expect(page.getByTestId("client-link-url")).toHaveValue(url);
+  await expect(page.getByTestId("client-link-url")).toHaveAttribute("href", url);
   await page.getByTestId("check-link").click();
   await expect(page.getByTestId("link-status")).toContainText("Approved by the client");
   await expect(page.getByTestId("approved-brief-link")).toHaveAttribute("href", url);

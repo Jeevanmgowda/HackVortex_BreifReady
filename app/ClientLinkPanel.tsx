@@ -212,16 +212,6 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
     };
   }, [linkId, approved]);
 
-  async function copyLink() {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setMessage("Link copied");
-    } catch {
-      setMessage("Select the link and copy it");
-    }
-  }
-
   async function remove() {
     if (!link || !window.confirm("Delete the link, the stored brief and the client's answers?")) return;
     setBusy(true);
@@ -268,17 +258,16 @@ export function ClientLinkPanel({ text, review }: { text: string; review: Review
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              readOnly
-              aria-label="Client link"
+            <a
               data-testid="client-link-url"
-              value={link.url}
-              onFocus={(e) => e.target.select()}
-              className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm text-ink"
-            />
-            <button type="button" data-testid="copy-link" className={secondary} onClick={() => void copyLink()}>
-              Copy link
-            </button>
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open the client's page in a new tab"
+              className="flex min-h-11 min-w-0 flex-1 items-center truncate rounded-full border border-line bg-surface px-4 text-sm font-semibold text-primary underline hover:border-primary"
+            >
+              <span className="truncate">{link.url}</span>
+            </a>
             <a
               data-testid="whatsapp-link"
               href={whatsappHref(link.url)}
