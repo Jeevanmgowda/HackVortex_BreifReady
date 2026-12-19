@@ -159,32 +159,46 @@ const ORDER: Label[] = ["missing", "unclear", "confirmed"];
 const VAGUE_SAMPLE = samples.samples.find(
   (x) => x.id === "sample_vague",
 )!.text;
-const STEPS = [
-  [
-    "Paste the client's message",
-    "Exactly as they sent it. Remove names and phone numbers first.",
-  ],
-  [
-    "Review the request",
-    "Ten brief items are checked and marked Confirmed, Unclear or Missing.",
-  ],
-  [
-    "Send back the questions",
-    "Up to 8, most costly gaps first, ready to copy as one message.",
-  ],
-];
-const PLAN = [
-  "AI review, with built-in rules as a backup",
-  "Clarity Score, draft brief and ranked questions",
-  "Copy or download as Markdown",
-  "Nothing is stored unless you create a client link",
-];
 const tone = (band: ReviewResponse["brief"]["clarityBand"]) =>
   band === "Not ready to quote"
-    ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad" }
+    ? { text: "text-bad", bg: "bg-bad-bg", bar: "bg-bad", stroke: "stroke-bad" }
     : band === "Needs answers"
-      ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn" }
-      : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok" };
+      ? { text: "text-warn", bg: "bg-warn-bg", bar: "bg-warn", stroke: "stroke-warn" }
+      : { text: "text-ok", bg: "bg-ok-bg", bar: "bg-ok", stroke: "stroke-ok" };
+
+const RING_R = 52;
+const RING_C = 2 * Math.PI * RING_R;
+
+/** Clarity Score as a ring; the number is the real score, the arc animates in once (off with reduced motion). */
+function ScoreRing({ score, stroke }: { score: number; stroke: string }) {
+  return (
+    <div className="relative size-24 shrink-0">
+      <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden="true">
+        <circle cx="60" cy="60" r={RING_R} fill="none" stroke="var(--color-line)" strokeWidth="11" />
+        <circle
+          cx="60"
+          cy="60"
+          r={RING_R}
+          fill="none"
+          className={`${stroke} animate-[ring_1s_ease-out_both]`}
+          strokeWidth="11"
+          strokeLinecap="round"
+          strokeDasharray={RING_C}
+          strokeDashoffset={RING_C * (1 - score / 100)}
+          style={{ ["--ring-from" as string]: `${RING_C}` }}
+        />
+      </svg>
+    </div>
+  );
+}
+
+// Priority comes from BriefReady's own ranking (rankQuestions orders by cost of a wrong guess): top 3 High, next 3 Medium, rest Low.
+const PRIORITY = [
+  { word: "High", cls: "bg-bad-bg text-bad" },
+  { word: "Medium", cls: "bg-warn-bg text-warn" },
+  { word: "Low", cls: "bg-canvas text-muted ring-1 ring-line" },
+];
+const priorityOf = (rank: number) => PRIORITY[rank < 3 ? 0 : rank < 6 ? 1 : 2];
 
 function Badge({ label }: { label: Label }) {
   const l = LABEL[label];
@@ -248,6 +262,10 @@ export default function Home() {
   const [msgTone, setMsgTone] = useState<Tone>("friendly");
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [qOrder, setQOrder] = useState<Field[]>([]);
+  // Questions removed from the message, and each item's question as first generated (for Restore).
+  const [hiddenQs, setHiddenQs] = useState<Field[]>([]);
+  const [origQuestions, setOrigQuestions] = useState<Record<string, string | null>>({});
+  const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
   const [editingQ, setEditingQ] = useState<Field | null>(null);
   const [qDraft, setQDraft] = useState("");
 
@@ -310,6 +328,7 @@ export default function Home() {
     if (savedDraft.checkedFields) setCheckedFields(savedDraft.checkedFields);
     if (savedDraft.review) {
       setResult(savedDraft.review.result);
+      setOrigQuestions(Object.fromEntries(savedDraft.review.result.items.map((it) => [it.id, it.question])));
       setReviewed(savedDraft.review.reviewed);
       setEditing(false);
     }
@@ -555,6 +574,9 @@ export default function Home() {
       setTab("items");
       setQOrder([]);
       setEditingQ(null);
+      setHiddenQs([]);
+      setOpenItems({});
+      setOrigQuestions(Object.fromEntries(r.items.map((it) => [it.id, it.question])));
       announce("Review updated");
     } finally {
       if (reqId === requestIdRef.current) {
@@ -674,7 +696,26 @@ export default function Home() {
     )
     : [];
 
-  const orderedQs = result ? orderQuestions(result.questions, qOrder) : [];
+  const orderedQs = result ? orderQuestions(result.questions, qOrder).filter((q) => !hiddenQs.includes(q.field)) : [];
+  const rankOf = (field: Field) => result?.questions.findIndex((q) => q.field === field) ?? 0;
+  const questionsChanged =
+    hiddenQs.length > 0 ||
+    qOrder.length > 0 ||
+    Boolean(result?.items.some((it) => it.id in origQuestions && it.question !== origQuestions[it.id]));
+
+  function removeQuestion(field: Field) {
+    setHiddenQs((h) => [...h, field]);
+    announce("Question removed from the message");
+  }
+
+  function restoreQuestions() {
+    if (!result) return;
+    setHiddenQs([]);
+    setQOrder([]);
+    setEditingQ(null);
+    const next = result.items.map((it) => (it.id in origQuestions ? { ...it, question: origQuestions[it.id] } : it));
+    applyItemsUpdate(next, undefined, "Original questions restored");
+  }
 
   function moveQuestion(field: Field, dir: -1 | 1) {
     const fields = orderedQs.map((q) => q.field);
@@ -716,6 +757,7 @@ export default function Home() {
         void copy(checklistMd(result, checkedFields), "Checklist copied"),
     },
     { id: "download-md-button", label: "Download .md", run: download },
+    { id: "save-brief-pdf-button", label: "Save as PDF", run: () => window.print() },
   ];
 
   const renderHighlightedRun = (
@@ -748,7 +790,8 @@ export default function Home() {
     });
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <>
+    <div className="flex min-h-screen flex-col print:hidden">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold"
@@ -782,9 +825,10 @@ export default function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {result && (
           <details
             ref={samplesRef}
-            className={`relative ${result ? "max-sm:hidden" : ""}`}
+            className="relative max-sm:hidden"
             onKeyDown={(e) =>
               e.key === "Escape" && samplesRef.current?.removeAttribute("open")
             }
@@ -815,6 +859,7 @@ export default function Home() {
               ))}
             </ul>
           </details>
+          )}
           <SettingsDialog settings={settings} onChange={changeSettings} onClearAll={clearDevice} />
         </div>
       </header>
@@ -1010,6 +1055,20 @@ export default function Home() {
             >
               {text.length} / {MAX}
             </span>
+            {text && !loading && (editing || !result) && (
+              <button
+                type="button"
+                data-testid="clear-request-button"
+                onClick={() => {
+                  setText("");
+                  setError(null);
+                  document.getElementById("req")?.focus();
+                }}
+                className="ml-auto min-h-11 cursor-pointer px-3 text-sm font-semibold text-muted hover:text-ink"
+              >
+                Clear
+              </button>
+            )}
             <button
               type="button"
               data-testid="review-request-button"
@@ -1033,114 +1092,78 @@ export default function Home() {
           aria-busy={loading}
           className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
         >
-          {!result ? (
-            <div
-              data-testid="empty-state"
-              className="flex flex-1 flex-col justify-center gap-6 py-4"
-            >
-              <div>
-                <h2 id="res-h" className="text-balance text-xl font-bold">
-                  Turn a vague client message into a brief you can quote from
-                </h2>
-                <p className="mt-1.5 text-sm text-muted">
-                  Every item comes with the client&apos;s own words as evidence.
-                  Nothing is guessed or filled in for them.
-                </p>
+          {!result && loading ? (
+            <div data-testid="review-loading" className="flex flex-1 flex-col gap-4 py-2" aria-hidden="true">
+              <div className="flex items-center gap-4">
+                <div className="size-24 animate-pulse rounded-full bg-canvas ring-1 ring-line" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-1/3 animate-pulse rounded-full bg-canvas" />
+                  <div className="h-6 w-1/2 animate-pulse rounded-full bg-canvas" />
+                </div>
               </div>
-              <ol className="space-y-4">
-                {STEPS.map(([title, body], n) => (
-                  <li key={title} className="flex gap-3">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-bold text-link ring-1 ring-line">
-                      {n + 1}
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold">{title}</p>
-                      <p className="text-sm text-muted">{body}</p>
-                    </div>
+              {[0, 1, 2, 3].map((n) => (
+                <div key={n} className="h-16 animate-pulse rounded-2xl bg-canvas" />
+              ))}
+              <p id="res-h" className="text-center text-sm text-muted">Checking 10 items…</p>
+            </div>
+          ) : !result ? (
+            <div data-testid="empty-state" className="flex flex-1 flex-col gap-4 py-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="res-h" className="text-lg font-bold">Try a sample</h2>
+                <button
+                  type="button"
+                  data-testid="try-example-button"
+                  onClick={tryVague}
+                  disabled={loading}
+                  className="min-h-11 cursor-pointer text-sm font-semibold text-link hover:underline"
+                >
+                  Review the vague one
+                </button>
+              </div>
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {samples.samples.map((sm) => (
+                  <li key={sm.id}>
+                    <button
+                      type="button"
+                      data-testid={`sample-option-${sm.id}`}
+                      onClick={() => {
+                        setText(sm.text);
+                        setEditing(true);
+                        setError(null);
+                        document.getElementById("req")?.focus();
+                      }}
+                      className="flex h-full w-full cursor-pointer flex-col gap-1 rounded-2xl border border-line bg-canvas/40 p-3.5 text-left transition-colors hover:border-link/60 hover:bg-canvas"
+                    >
+                      <span className="text-sm font-semibold text-ink">{sm.title}</span>
+                      <span className="line-clamp-2 text-xs text-muted">{sm.text}</span>
+                    </button>
                   </li>
                 ))}
-              </ol>
-              <button
-                type="button"
-                data-testid="try-example-button"
-                onClick={tryVague}
-                disabled={loading}
-                className={`${secondary} self-start`}
-              >
-                See an example: the &quot;Very vague&quot; sample
-              </button>
-              <aside
-                aria-labelledby="plan-h"
-                className="rounded-3xl bg-canvas/70 p-5 ring-1 ring-line/70"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <h3 id="plan-h" className="font-bold">
-                    Free plan
-                  </h3>
-                  <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white">
-                    Free · no sign-up
-                  </span>
-                </div>
-                <ul className="mt-3 space-y-1.5 text-sm">
-                  {PLAN.map((f) => (
-                    <li key={f} className="flex items-start gap-2">
-                      <Icon
-                        name="check"
-                        className="mt-0.5 size-4 shrink-0 text-link"
-                      />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </aside>
+              </ul>
             </div>
           ) : (
             <>
               <div
                 data-testid="clarity-gauge"
-                className="flex items-start justify-between gap-4 max-sm:sr-only"
-              >
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                    Clarity score
-                  </p>
-                  <h2
-                    id="res-h"
-                    data-testid="clarity-score-text"
-                    className="mt-1 flex items-baseline gap-1"
-                  >
-                    <span
-                      className={`text-4xl font-extrabold tabular-nums ${t!.text}`}
-                    >
-                      {result.clarityScore}
-                    </span>
-                    <span className="text-sm font-semibold text-muted">
-                      / 100
-                    </span>
-                    <span className="sr-only">
-                      : {result.brief.clarityBand}
-                    </span>
-                  </h2>
-                </div>
-                <span
-                  className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${t!.text} ${t!.bg}`}
-                  aria-hidden="true"
-                >
-                  {result.brief.clarityBand}
-                </span>
-              </div>
-              <div
-                className="mt-3 h-2 rounded-full bg-line max-sm:hidden"
+                className="flex items-center gap-4 max-sm:sr-only"
                 role="meter"
                 aria-label="Clarity score"
                 aria-valuenow={result.clarityScore}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                <div
-                  className={`h-2 rounded-full ${t!.bar}`}
-                  style={{ width: `${Math.max(result.clarityScore, 2)}%` }}
-                />
+                <ScoreRing score={result.clarityScore} stroke={t!.stroke} />
+                <div>
+                  <p className="text-xs font-semibold text-muted">Clarity score</p>
+                  <h2 id="res-h" data-testid="clarity-score-text" className="mt-0.5 flex items-baseline gap-1">
+                    <span className={`font-display text-4xl font-bold tabular-nums ${t!.text}`}>{result.clarityScore}</span>
+                    <span className="text-sm font-semibold text-muted">/ 100</span>
+                    <span className="sr-only">: {result.brief.clarityBand}</span>
+                  </h2>
+                  <span className={`mt-1 inline-block rounded-full px-3 py-1 text-xs font-semibold ${t!.text} ${t!.bg}`} aria-hidden="true">
+                    {result.brief.clarityBand}
+                  </span>
+                </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
                 <span id="type-label">Checked as</span>
@@ -1271,7 +1294,7 @@ export default function Home() {
                       }`}
                   >
                     {tItem === "questions"
-                      ? `Questions (${result.questions.length})`
+                      ? `Questions (${orderedQs.length})`
                       : tItem[0].toUpperCase() + tItem.slice(1)}
                   </button>
                 ))}
@@ -1534,7 +1557,36 @@ export default function Home() {
                               </div>
                             </div>
 
-                            <p className="mt-1 text-sm text-muted">{i.reason}</p>
+                            {(() => {
+                              // Gaps open by default; Confirmed items stay short until opened.
+                              const open = openItems[i.id] ?? i.label !== "confirmed";
+                              return (
+                                <>
+                                  <button
+                                    type="button"
+                                    data-testid={`item-toggle-${i.id}`}
+                                    aria-expanded={open}
+                                    aria-controls={`item-more-${i.id}`}
+                                    onClick={() => setOpenItems((o) => ({ ...o, [i.id]: !open }))}
+                                    className="mt-1 inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-semibold text-muted hover:text-ink"
+                                  >
+                                    {open ? "Less" : "More"}
+                                    <Icon name="chevron" className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+                                  </button>
+                                  {open && (
+                                    <div id={`item-more-${i.id}`} className="space-y-1.5 text-sm">
+                                      <p className="text-muted">{i.reason}</p>
+                                      {i.question && i.label !== "confirmed" && (
+                                        <p className="text-ink">
+                                          <span className="font-semibold">Ask: </span>
+                                          {i.question}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
 
                             {i.needsReview && (
                               <div
@@ -1709,6 +1761,16 @@ export default function Home() {
                     {result.questions.length > 0 && (
                       <p data-testid="tone-intro" className="text-sm text-ink">{TONES[msgTone].intro}</p>
                     )}
+                    {questionsChanged && (
+                      <button
+                        type="button"
+                        data-testid="questions-restore-button"
+                        onClick={restoreQuestions}
+                        className="min-h-9 cursor-pointer text-sm font-semibold text-link hover:underline"
+                      >
+                        Restore original questions
+                      </button>
+                    )}
                     <ol className="space-y-2">
                       {orderedQs.map((q, n) => (
                         <li
@@ -1753,9 +1815,34 @@ export default function Home() {
                             ) : (
                               <>
                                 <p className="text-sm font-medium">{q.question}</p>
-                                <span className="mt-1 inline-block rounded-full border border-line bg-canvas px-2 text-xs font-semibold capitalize">
-                                  {q.impact}
-                                </span>
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    data-testid={`question-priority-${q.field}`}
+                                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${priorityOf(rankOf(q.field)).cls}`}
+                                  >
+                                    {priorityOf(rankOf(q.field)).word}
+                                  </span>
+                                  <span className="rounded-full border border-line bg-canvas px-2 py-0.5 text-xs font-semibold capitalize">
+                                    {q.impact}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    data-testid={`question-copy-${q.field}`}
+                                    onClick={() => void copy(q.question, "Question copied")}
+                                    className="ml-1 min-h-9 cursor-pointer px-1.5 text-xs font-semibold text-muted hover:text-ink"
+                                  >
+                                    Copy
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-testid={`question-remove-${q.field}`}
+                                    aria-label={`Remove question ${n + 1}`}
+                                    onClick={() => removeQuestion(q.field)}
+                                    className="min-h-9 cursor-pointer px-1.5 text-xs font-semibold text-muted hover:text-bad"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
                               </>
                             )}
                           </div>
@@ -1967,5 +2054,56 @@ export default function Home() {
         )}
       </div>
     </div>
+    {result && (
+      <PrintBrief result={result} questions={orderedQs} toneIntro={TONES[msgTone].intro} />
+    )}
+    </>
+  );
+}
+
+/** Only shown when printing ("Save as PDF"): the brief, score, open items and the questions as sent. */
+function PrintBrief({ result, questions, toneIntro }: { result: ReviewResponse; questions: Question[]; toneIntro: string }) {
+  const open = result.checklist.filter((c) => c.status !== "confirmed");
+  return (
+    <article data-testid="print-brief" className="hidden text-ink print:block">
+      <p className="text-sm font-semibold">BriefReady</p>
+      <h1 className="mt-1 text-2xl font-bold">{result.brief.title}</h1>
+      <p className="mt-1 text-sm text-muted">
+        {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}. Clarity score {result.clarityScore}/100,{" "}
+        {result.brief.clarityBand}.
+      </p>
+      <h2 className="mt-6 text-lg font-bold">Brief</h2>
+      <table className="mt-2 w-full border-collapse text-sm">
+        <tbody>
+          {result.checklist.map((c) => (
+            <tr key={c.field} className="border-b border-line align-top">
+              <th className="w-44 py-2 pr-4 text-left font-semibold">{c.title}</th>
+              <td className="py-2">
+                {shown(c)}
+                {note(c, result.items) && <span className="block text-muted">{note(c, result.items)}</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {open.length > 0 && (
+        <>
+          <h2 className="mt-6 text-lg font-bold">Still to confirm</h2>
+          <p className="mt-1 text-sm">{open.map((c) => c.title).join(", ")}</p>
+        </>
+      )}
+      {questions.length > 0 && (
+        <>
+          <h2 className="mt-6 text-lg font-bold">Questions for the client</h2>
+          <p className="mt-1 text-sm">{toneIntro}</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            {questions.map((q) => (
+              <li key={q.field}>{q.question}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      <p className="mt-8 text-xs text-muted">Draft for review. Check every item before sending.</p>
+    </article>
   );
 }
