@@ -22,6 +22,8 @@ export interface SharedBrief {
   sourceText: string;
   review: ReviewResponse;
   answers: ClientAnswer[];
+  /** Goes up by one on every saved change, so two changes sent at once can't overwrite each other. */
+  version: number;
 }
 
 export type BriefUpdate = Pick<SharedBrief, "review" | "answers" | "approvedAt">;
@@ -34,9 +36,10 @@ interface Row {
   redacted_input: string;
   brief_json: ReviewResponse;
   answers: ClientAnswer[] | null;
+  version: number;
 }
 
-const COLUMNS = "id, created_at, expires_at, approved_at, redacted_input, brief_json, answers";
+const COLUMNS = "id, created_at, expires_at, approved_at, redacted_input, brief_json, answers, version";
 
 function supabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -63,6 +66,7 @@ const fromRow = (r: Row): SharedBrief => ({
   sourceText: r.redacted_input,
   review: r.brief_json,
   answers: r.answers ?? [],
+  version: r.version ?? 0,
 });
 
 const expired = (b: SharedBrief, now: number) => Date.parse(b.expiresAt) <= now;
@@ -84,6 +88,7 @@ export async function createBrief(
     sourceText: input.sourceText,
     review: input.review,
     answers: [],
+    version: 0,
   };
   // Expired links are deleted, not only hidden, so nothing is kept past the 14 days the builder agreed to.
   // shortcut: this runs when a link is created; add a scheduled job if links are created rarely.
@@ -123,23 +128,32 @@ export async function getBrief(id: string, now = Date.now()): Promise<SharedBrie
   return brief && !expired(brief, now) ? brief : null;
 }
 
-export async function updateBrief(id: string, update: BriefUpdate): Promise<void> {
+/**
+ * Saves the change only if the brief is still at `version` (the one it was read at), and returns false if someone
+ * else saved first. Without `version` it saves regardless.
+ */
+export async function updateBrief(id: string, update: BriefUpdate, version?: number): Promise<boolean> {
   const db = supabase();
   if (!db) {
     const brief = memory().get(id);
-    if (brief) memory().set(id, { ...brief, ...update });
-    return;
+    if (!brief || (version !== undefined && brief.version !== version)) return false;
+    memory().set(id, { ...brief, ...update, version: brief.version + 1 });
+    return true;
   }
-  const { error } = await db
+  let query = db
     .from("briefs")
     .update({
       brief_json: update.review,
       clarity_score: update.review.clarityScore,
       answers: update.answers,
       approved_at: update.approvedAt,
+      ...(version !== undefined && { version: version + 1 }),
     })
     .eq("id", id);
+  if (version !== undefined) query = query.eq("version", version);
+  const { data, error } = await query.select("id");
   if (error) fail("update", error.code);
+  return (data?.length ?? 0) > 0;
 }
 
 /** Removes the brief and every answer for good. */

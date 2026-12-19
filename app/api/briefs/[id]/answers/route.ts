@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { applyAnswers, MAX_ANSWER, publicView } from "@/lib/briefLink";
-import { fail, internal, openBrief, readJson } from "@/lib/briefRoutes";
+import { fail, gone, internal, openBrief, readJson } from "@/lib/briefRoutes";
 import { Field } from "@/lib/schema";
-import { updateBrief } from "@/lib/supabase/server";
+import { getBrief, updateBrief } from "@/lib/supabase/server";
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -21,14 +21,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/briefs/[id]
     const parsed = AnswersRequest.safeParse(body);
     if (!parsed.success) return fail(400, "invalid_input", `Write an answer of up to ${MAX_ANSWER} characters, then send it.`);
 
-    const brief = await openBrief(request, (await ctx.params).id);
+    let brief = await openBrief(request, (await ctx.params).id);
     if (brief instanceof Response) return brief;
-    if (brief.approvedAt) return fail(409, "approved", "This brief is already approved, so it can't change.");
-
-    // shortcut: two answers sent at the same moment can overwrite each other; add a version check if links get heavy use.
-    const update = applyAnswers(brief, parsed.data.answers);
-    await updateBrief(brief.id, update);
-    return Response.json(publicView({ ...brief, ...update }));
+    // Saved only if nobody else saved in between; if they did, add these answers to theirs once more.
+    for (let attempt = 0; ; attempt++) {
+      if (brief.approvedAt) return fail(409, "approved", "This brief is already approved, so it can't change.");
+      const update = applyAnswers(brief, parsed.data.answers);
+      if (await updateBrief(brief.id, update, brief.version)) {
+        return Response.json(publicView({ ...brief, ...update, version: brief.version + 1 }));
+      }
+      if (attempt > 0) return fail(409, "busy", "The brief changed while you were sending. Send your answer again.");
+      const fresh = await getBrief(brief.id);
+      if (!fresh) return gone();
+      brief = fresh;
+    }
   } catch (err) {
     return internal("POST /api/briefs/[id]/answers", err);
   }

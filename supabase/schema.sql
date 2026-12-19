@@ -14,6 +14,8 @@ create table if not exists public.briefs (
 alter table public.briefs add column if not exists answers jsonb not null default '[]'::jsonb;
 alter table public.briefs add column if not exists approved_at timestamptz;
 alter table public.briefs add column if not exists expires_at timestamptz not null default now() + interval '14 days';
+-- Goes up by one on every saved change; an update only applies at the version it read, so two answers can't overwrite each other.
+alter table public.briefs add column if not exists version integer not null default 0;
 
 -- Enable Row Level Security (RLS)
 alter table public.briefs enable row level security;

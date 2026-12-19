@@ -101,6 +101,6 @@ export function applyAnswers(b: SharedBrief, input: { field: Field; answer: stri
  */
 export function reviewWithAnswers(sourceText: string, review: ReviewResponse, answers: ClientAnswer[]): ReviewResponse {
   if (!answers.length) return review;
-  const base: SharedBrief = { id: "", createdAt: "", expiresAt: "", approvedAt: null, sourceText, review, answers: [] };
+  const base: SharedBrief = { id: "", createdAt: "", expiresAt: "", approvedAt: null, sourceText, review, answers: [], version: 0 };
   return applyAnswers(base, answers.map(({ field, answer }) => ({ field, answer }))).review;
 }
