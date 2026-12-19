@@ -257,6 +257,7 @@ export default function Home() {
   // Mobile only: the reviewed request starts collapsed so the items show first (Figma "8 · Mobile · Result").
   const [reqOpen, setReqOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<"idle" | "rules" | "ai">("idle");
   const [error, setError] = useState<AlertMessage | null>(null);
   const [fellBack, setFellBack] = useState(false);
   const [tab, setTab] = useState<Tab>("items");
@@ -309,7 +310,16 @@ export default function Home() {
   const answersContainerRef = useRef<HTMLDivElement>(null);
   const mergeSummaryRef = useRef<HTMLHeadingElement>(null);
   const requestIdRef = useRef(0);
+  const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textRef = useRef(text);
+
+  useEffect(() => {
+    return () => {
+      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     textRef.current = text;
@@ -551,6 +561,12 @@ export default function Home() {
     setCheckedFields((prev) => ({ ...prev, [field]: !currentDone }));
   }
 
+  function showToast(msg: string, durationMs = 2500) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = setTimeout(() => setToast(""), durationMs);
+  }
+
   async function review(input = text, projectType?: ProjectType) {
     const reqText = input;
     setError(null);
@@ -564,8 +580,17 @@ export default function Home() {
           "This request is over 5,000 characters. Shorten it and try again.",
       });
 
+    if (phaseTimerRef.current) {
+      clearTimeout(phaseTimerRef.current);
+      phaseTimerRef.current = null;
+    }
     const reqId = ++requestIdRef.current;
     setLoading(true);
+    setLoadingPhase("rules");
+    // Only move to the AI status line if the server request is still pending after the quick rules check window.
+    phaseTimerRef.current = setTimeout(() => {
+      if (requestIdRef.current === reqId) setLoadingPhase("ai");
+    }, 300);
     let r: ReviewResponse;
     let fb = false;
     try {
@@ -610,7 +635,12 @@ export default function Home() {
       announce("Review updated");
     } finally {
       if (reqId === requestIdRef.current) {
+        if (phaseTimerRef.current) {
+          clearTimeout(phaseTimerRef.current);
+          phaseTimerRef.current = null;
+        }
         setLoading(false);
+        setLoadingPhase("idle");
       }
     }
   }
@@ -643,17 +673,23 @@ export default function Home() {
   }
 
   // The client answered through the link: update the score, items and questions as if the answers were pasted.
-  function applyClientAnswers(nextResult: ReviewResponse, answersText: string) {
+  function applyClientAnswers(nextResult: ReviewResponse, answersText: string, silentToast = false) {
     if (!result) return;
     applyMerged(result, nextResult, answersText, "Client link");
-    announce("Client answers added to the review");
-    setToast("Client answers added to the review");
-    setTimeout(() => setToast(""), 2500);
+    if (!silentToast) {
+      announce("Client answers added to the review");
+      showToast("Client answers added to the review");
+    }
+  }
+
+  function handleClientApproved() {
+    announce("Client approved the brief");
+    showToast("Client approved the brief", 3500);
   }
 
   async function handleUpdateReviewWithAnswers(e: React.FormEvent) {
     e.preventDefault();
-    if (!result) return;
+    if (!result || loading) return;
     setAnswersError(null);
 
     if (answersText.trim().length < 2) {
@@ -701,11 +737,10 @@ export default function Home() {
   async function copy(content: string, msg: string) {
     try {
       await navigator.clipboard.writeText(content);
-      setToast(msg);
+      showToast(msg);
     } catch {
-      setToast("Copy failed. Select the text and copy it by hand.");
+      showToast("Copy failed. Select the text and copy it by hand.");
     }
-    setTimeout(() => setToast(""), 2500);
   }
 
   function download() {
@@ -720,8 +755,7 @@ export default function Home() {
     a.download = "brief.md";
     a.click();
     URL.revokeObjectURL(a.href);
-    setToast("Downloaded brief.md");
-    setTimeout(() => setToast(""), 2500);
+    showToast("Downloaded brief.md");
   }
 
   function tryVague() {
@@ -1030,7 +1064,7 @@ export default function Home() {
                   }
                 }}
                 placeholder="Paste the client's message here, exactly as they sent it."
-                className="h-56 resize-y rounded-2xl lg:h-72 border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none"
+                className="h-44 resize-y rounded-2xl border border-line bg-canvas/40 p-4 text-base leading-relaxed focus:border-primary focus:bg-surface focus:outline-none lg:h-52"
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "req-tip req-count input-error" : "req-tip req-count"}
               />
@@ -1133,12 +1167,26 @@ export default function Home() {
             >
               {loading && <Icon name="loader" className="size-4 animate-spin" />}
               {loading
-                ? "Reviewing..."
+                ? loadingPhase === "ai"
+                  ? "Rules done — AI double-checking..."
+                  : "Reviewing..."
                 : stale
                   ? "Review again"
                   : "Review request"}
             </button>
           </div>
+          {loading && result && (
+            <div role="status" data-testid="review-loading-status" className="mt-3 space-y-1.5">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
+                <div className="h-full w-2/3 animate-pulse rounded-full bg-primary" />
+              </div>
+              <p className="text-xs font-medium text-muted">
+                {loadingPhase === "ai"
+                  ? "Rules done — AI double-checking..."
+                  : "Checking 10 items…"}
+              </p>
+            </div>
+          )}
         </section>
 
         {/* Result */}
@@ -1148,8 +1196,8 @@ export default function Home() {
           className="flex min-w-0 flex-col rounded-[28px] border border-line/70 bg-surface p-5 shadow-soft sm:p-6"
         >
           {!result && loading ? (
-            <div data-testid="review-loading" className="flex flex-1 flex-col gap-4 py-2" aria-hidden="true">
-              <div className="flex items-center gap-4">
+            <div data-testid="review-loading" className="flex flex-1 flex-col gap-4 py-2">
+              <div className="flex items-center gap-4" aria-hidden="true">
                 <div className="size-24 animate-pulse rounded-full bg-canvas ring-1 ring-line" />
                 <div className="flex-1 space-y-2">
                   <div className="h-4 w-1/3 animate-pulse rounded-full bg-canvas" />
@@ -1157,9 +1205,18 @@ export default function Home() {
                 </div>
               </div>
               {[0, 1, 2, 3].map((n) => (
-                <div key={n} className="h-16 animate-pulse rounded-2xl bg-canvas" />
+                <div key={n} className="h-16 animate-pulse rounded-2xl bg-canvas" aria-hidden="true" />
               ))}
-              <p id="res-h" className="text-center text-sm text-muted">Checking 10 items…</p>
+              <div className="space-y-1.5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
+                  <div className="h-full w-2/3 animate-pulse rounded-full bg-primary" />
+                </div>
+                <p id="res-h" role="status" data-testid="review-loading-status" className="text-center text-sm text-muted">
+                  {loadingPhase === "ai"
+                    ? "Rules done — AI double-checking..."
+                    : "Checking 10 items…"}
+                </p>
+              </div>
             </div>
           ) : !result ? (
             <div data-testid="empty-state" className="flex flex-1 flex-col gap-4 py-2">
@@ -2053,7 +2110,7 @@ export default function Home() {
                     </section>
 
                     {result.questions.length > 0 ? (
-                      <ClientLinkPanel key={reviewed} text={reviewed} review={result} onAnswers={applyClientAnswers} />
+                      <ClientLinkPanel key={reviewed} text={reviewed} review={result} onAnswers={applyClientAnswers} onApproved={handleClientApproved} />
                     ) : (
                       <section className="rounded-2xl border border-line/70 bg-canvas/50 p-4">
                         <ScopeCheck key={reviewed} source={briefSource(result)} heading="After the client agrees: check a new message" />
