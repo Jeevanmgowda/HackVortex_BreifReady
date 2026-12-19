@@ -73,6 +73,8 @@ All are optional. Put them in `.env.local`, which git ignores.
 | `npm run eval` | Rules engine accuracy on the 12 synthetic requests and on the 30-request benchmark (`eval/corpus/real.json`), by writing style. Results and limits in [eval/benchmark.md](eval/benchmark.md) |
 | `npm run eval:scope` | Scope-change check on 30 labelled follow-up messages (`eval/corpus/scope.json`); results in `eval/scope-latest.md` |
 | `npm run eval:hybrid` | AI-path accuracy against the live site; `BASE_URL=http://localhost:3000 npm run eval:hybrid` runs it against your local server |
+| `CORPUS=real npm run eval:hybrid` | The same on the 30-request benchmark, by writing style (`eval/hybrid-real-latest.md`) |
+| `node eval/labels.mjs sheet <name>`, then `agree corpus eval/labels/<name>.csv` | A blank labelling sheet for a second labeller, then agreement and Cohen's kappa against the current labels |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, coverage, build and the end-to-end tests on every pull request.
 
