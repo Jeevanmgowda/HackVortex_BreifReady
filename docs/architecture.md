@@ -1,166 +1,113 @@
-# BriefReady Architecture
+# How BriefReady works
 
-BriefReady turns a raw, vague client message into a structured project brief, a 10-point checklist, a 0–100 Clarity Score, and prioritized follow-up questions. There is one mode: Google Gemini suggests the items on the server, and if Gemini is unconfigured, slow or fails, the built-in rules take over. If the server can't be reached at all, the same rules run in the browser.
+A freelancer pastes a client's message. BriefReady returns a brief built only from what the client actually said, a 10-item checklist, a Clarity Score from 0 to 100, and up to eight questions to send back. The client can answer those questions through a link, and later messages can be checked against the approved brief.
 
-> **Key message:** **The AI only suggests. Code checks every quote, so nothing made up can be shown as Confirmed.**
+The rule behind every part: **the AI may suggest, but only code decides.** An item is Confirmed only when its quote appears word for word in the client's text and isn't a vague word.
 
----
-
-## 1. Where things run
+## Components
 
 ```mermaid
 flowchart LR
-  U["User pastes client message"] --> UI["Next.js page<br/>app/page.tsx"]
-  UI --> API["POST /api/review<br/>app/api/review/route.ts"]
-  UI -- "Server unreachable" --> R["Rules extractor<br/>lib/rules/extractor.ts (browser)"]
-  API --> RED["Redact emails & phones<br/>lib/redact.ts"]
-  RED -- "GEMINI_API_KEY set" --> G["Google Gemini<br/>gemini-3.8-flash suggests items"]
-  RED -- "No API key" --> FB["Fall back to rules extractor<br/>modeUsed = rules"]
-  G -- "Timeout / error / bad JSON" --> FB
-  G -- "Valid JSON items" --> V["Verify gates & brief builder<br/>lib/verify + lib/brief"]
-  FB --> V
-  R --> V
-  V --> OUT["Clarity Score · brief · checklist · questions"]
-  OUT --> UI
-  UI -- "Autosave draft text" --> LS[("Browser localStorage<br/>key: briefready-draft")]
+  subgraph Browser
+    Page["Builder page<br/>app/page.tsx"]
+    Client["Client link page<br/>app/b/[id]"]
+    Local[("localStorage<br/>draft, settings, saved terms")]
+  end
+  subgraph Server["Next.js on Vercel"]
+    Review["/api/review"]
+    Merge["/api/merge"]
+    Briefs["/api/briefs/*"]
+    Scope["/api/scope-check"]
+  end
+  Gemini["Google Gemini"]
+  DB[("Supabase<br/>briefs table")]
+  Redis[("Upstash Redis<br/>rate-limit counts")]
+
+  Page --> Review & Merge & Briefs & Scope
+  Page <--> Local
+  Client --> Briefs
+  Review & Merge --> Gemini
+  Briefs & Scope --> DB
+  Review & Merge & Briefs & Scope --> Redis
 ```
 
-Every review sends redacted text to the server; whichever extractor runs, the same deterministic code checks run before a result is returned.
+- **Pure logic in `lib/`** (rules extractor, checks, scoring, brief building) has no network or Node imports, so the browser runs exactly the same code when the server can't be reached.
+- **`lib/llm/`** is the only code that talks to Gemini. **`lib/supabase/server.ts`** is the only code that talks to the database. Both are server-only.
 
----
-
-## 2. How an answer is checked
-
-```mermaid
-flowchart TD
-  A["Raw items from rules or Google Gemini<br/>(drop 'other', add lexicon vague hits)"] --> Q["1. Quote check (lib/verify/quote.ts)<br/>Exact substring in original text?<br/>Fail -> label: unclear, needsReview: true"]
-  Q --> W["2. Vague-word check (lib/verify/vague.ts)<br/>Confirmed quote matches 29-term lexicon?<br/>Match -> demote to unclear"]
-  W --> C["3. Checklist merge (lib/verify/checklist.ts)<br/>Any of 10 fields missing -> inject as missing"]
-  C --> B["Brief (lib/brief/assemble.ts)<br/>Confirmed items only; rest go to To be confirmed"]
-  C --> S["Clarity Score 0-100 (lib/brief/clarity.ts)<br/>Full weight for confirmed fields, half for unclear"]
-  C --> QS["0-8 Questions (lib/brief/assemble.ts)<br/>Ranked by impactWeight x fieldWeight x labelBoost"]
-  B & S & QS --> RR["Zod ReviewResponse.parse<br/>lib/review.ts & lib/schema.ts"]
-```
-
-Every AI or rule suggestion must pass three code checks in order—exact quote matching against the original message, vague-word demotion, and 10-field checklist completion—before deterministic code builds the brief, score, and questions.
-
----
-
-## 3. One request end to end
+## Reviewing a message
 
 ```mermaid
 sequenceDiagram
-  participant B as Browser (app/page.tsx)
-  participant API as POST /api/review
-  participant RED as Redactor (lib/redact.ts)
-  participant LLM as Google Gemini (gemini-3.8-flash)
-  participant VG as Verify Gates and Brief (lib/review.ts)
+  participant P as Builder page
+  participant R as /api/review
+  participant G as Gemini
+  participant C as Code checks (lib/review.ts)
 
-  alt Server reachable
-    B->>API: POST /api/review { text, mode: "hybrid" }
-    API->>API: Check body <= 64 KB (413) & Zod 10..5000 chars (400)
-    API->>RED: redactPII(text)
-    RED-->>API: redactedText ([REDACTED_EMAIL], [REDACTED_PHONE])
-
-    alt GEMINI_API_KEY is set
-      API->>LLM: extractWithLLM(redactedText) [15s timeout, 1 retry]
-      alt Gemini returns valid JSON items
-        LLM-->>API: raw items
-        API->>VG: finalize(originalText, rawItems, "hybrid")
-        VG-->>API: Zod-validated ReviewResponse (modeUsed: "hybrid")
-        API-->>B: 200 ReviewResponse
-      else Timeout, API error, or invalid JSON
-        LLM-->>API: error
-        API->>VG: reviewRules(originalText)
-        VG-->>API: Zod-validated ReviewResponse (modeUsed: "rules")
-        API-->>B: 200 ReviewResponse
-      end
-    else GEMINI_API_KEY is missing
-      API->>VG: reviewRules(originalText)
-      VG-->>API: Zod-validated ReviewResponse (modeUsed: "rules")
-      API-->>B: 200 ReviewResponse
-    end
-  else Network error or 5xx
-    B->>B: reviewRules(text) locally, shows "AI is unavailable" note
+  P->>R: client text (10 to 5,000 characters)
+  R->>R: rate limit, size limit, mask emails and phone numbers
+  alt Gemini set up and answering
+    R->>G: masked text inside a data-only block
+    G-->>R: suggested items as JSON
+  else no key, error, timeout or bad JSON
+    R->>R: rules extractor instead
   end
+  R->>C: suggested items + the original text
+  C-->>R: checked review
+  R-->>P: review, with modeUsed = hybrid or rules
+  Note over P: If the server can't be reached,<br/>the page runs the rules and checks itself.
 ```
 
-The server strips emails and phone numbers before calling Google Gemini, checks Gemini's quotes against the original unredacted text, and automatically falls back to the built-in rules if Gemini is unconfigured, slow, or fails.
+- Gemini gets 15 s per attempt. The default model is `gemini-3.8-flash`, with one retry on `gemini-3.6-flash`. Both can be changed with `GEMINI_MODEL` and `GEMINI_BACKUP_MODEL`.
+- The client's text is sent only after emails and phone numbers are replaced with `[REDACTED_*]` markers.
+- Text inside the request block is treated as data, never as instructions. A pasted `</request>` can't end the block early.
 
----
+## The checks every suggestion passes
 
-## 3b. Client link and scope check (Round 3)
+Whether the items came from Gemini or from the rules, they go through the same steps in `lib/verify` and `lib/brief`:
 
-```mermaid
-flowchart LR
-  B["Builder, Questions tab<br/>app/ClientLinkPanel.tsx"] -- "consent ticked" --> C["POST /api/briefs"]
-  C --> S[("Supabase table briefs<br/>(in memory without keys, dev only)")]
-  CL["Client page /b/[id]<br/>app/b/[id]/ClientBrief.tsx"] --> G["GET /api/briefs/[id]<br/>open questions only"]
-  CL --> A["POST /api/briefs/[id]/answers<br/>lib/briefLink.ts applyAnswers"]
-  CL --> AP["POST /api/briefs/[id]/approve"]
-  G --> S
-  A --> S
-  AP --> S
-  B -- "polls" --> G
-  B -- "client's next message" --> SC["POST /api/scope-check<br/>lib/scopeCheck.ts (rules only)"]
-  SC -- "briefId" --> S
-```
+1. **Exact quote.** The quote must appear in the original text, character for character. If it doesn't, the item drops to Unclear and is flagged for review.
+2. **Vague words.** A Confirmed quote that contains one of the 40 terms in `data/lexicon.json` ("modern", "quickly", "thoda kam"…) drops to Unclear.
+3. **Full checklist.** Any of the 10 fields with no item is added as Missing.
+4. **Outputs:**
+   - **Brief:** built from Confirmed items only. Everything else is listed as "To be confirmed".
+   - **Clarity Score:** each field has a weight, and the weights add up to 100. A Confirmed field counts in full, an Unclear one counts half, and a Missing one counts nothing. 80 or more with no Unclear item is "Ready to quote", 40 or more is "Needs answers", and below 40 is "Not ready".
+   - **Questions:** up to 8, one per open field. They're ranked by impact (scope and cost 3, timeline 2) × the field's weight × 1.0 for Missing or 0.8 for Unclear.
+5. **Schema.** The result is parsed with the Zod `ReviewResponse` schema before it's returned.
 
-| Step | What happens | Source |
+**Project types:** there are two checklists, a website one and a software / web app one. They share the same 10 field ids. The type is guessed from keywords, and the user can switch it.
+
+## When the client answers
+
+| Path | What happens | Code |
 | --- | --- | --- |
-| Create link | Needs `consent: true`. Emails and phone numbers are masked, then the request and its review are stored under a random UUID that expires in 14 days. Expired rows are deleted each time a link is created | `app/api/briefs/route.ts`, `lib/supabase/server.ts` (`createBrief`, `LINK_DAYS`) |
-| Client view | Returns only the open questions and the confirmed brief; never the builder's notes or the original request. 404 once expired or deleted | `lib/briefLink.ts` (`publicView`, `openQuestions`) |
-| Answers | Up to 500 characters each. The rules extractor reads the answer; if it finds nothing for that field, the whole answer becomes the quote. Vague words still make it Unclear, which brings back a follow-up question. Each answer is kept with its time (the dated record) | `lib/briefLink.ts` (`applyAnswers`) |
-| Builder update | The builder's page polls the link and merges the answers into its review the same way the server does, so the score, items and questions move | `lib/briefLink.ts` (`reviewWithAnswers`) |
-| Approve | Allowed once every open question has an answer (else HTTP `409`). Approving twice returns the same approved brief; an answer after approval gets `409`. Every link route is rate limited and returns 404 for an expired, deleted or wrong ID | `app/api/briefs/[id]/approve/route.ts` |
-| Delete | Either side; removes the row | `DELETE /api/briefs/[id]` |
-| Scope check | Takes an approved link's ID, or the brief itself (approved outside BriefReady). Flags each request in the new message as **New** or **Changed**, quoting the client, and drafts a change request. Stores nothing | `app/api/scope-check/route.ts`, `lib/scopeCheck.ts` |
-| Storage rules | Row-level security on; only the server's service-role key can read or write. No public policy | `supabase/schema.sql` |
+| Pasted reply | `/api/merge` finds items in the reply (with Gemini, or with the rules if Gemini isn't available) and runs the same checks. It then merges the new items into the review. A Confirmed value the client changes becomes Unclear. | `app/api/merge/route.ts`, `lib/mergeClient.ts` |
+| Client link | Each answer (up to 500 characters) becomes the quote for its field, unless it's vague, in which case a follow-up question comes back. Every answer is stored with the time it was given. | `lib/briefLink.ts` (`applyAnswers`) |
+| Builder's page | Checks the link every 15 s, merges new answers into the review, and records each change, with the client's words, in the brief history. | `app/ClientLinkPanel.tsx`, `reviewWithAnswers` |
+| Approve | Allowed only when every question has an answer. Once approved, the brief can't change. | `app/api/briefs/[id]/approve/route.ts` |
+| Scope check | Compares a new client message with the approved brief, marks each request in it New or Changed, and drafts a change request. Nothing is stored. | `lib/scopeCheck.ts` |
 
-The `briefs` table holds `id`, `created_at`, `expires_at`, `approved_at`, `redacted_input`, `clarity_score`, `mode_used`, `brief_json` and `answers` (a list of `{field, question, answer, at}`).
+## Client link storage
 
----
+- A link is created only after the builder ticks the consent box.
+- Emails and phone numbers are masked before anything is stored.
+- The row's id is a random UUID. It expires after 14 days, and expired rows are deleted when the next link is created. Either side can delete a link at any time.
+- **Columns in `briefs`:**
+  - `id`, `created_at`, `expires_at` and `approved_at`
+  - `redacted_input`, `clarity_score`, `mode_used` and `brief_json`
+  - `answers`, a list of `{field, question, answer, at}`
+  - `version`
+- `version` goes up by one with every save. A save only applies at the version it read, so two answers sent at the same moment can't overwrite each other: the second one is applied again on top of the first.
+- Row-level security is on, and there's no public policy. Only the server's service-role key can read or write.
+- Without Supabase keys, outside production, links are kept in memory, so they vanish when the dev server restarts.
 
-## 4. Layers and boundary rules
+## Limits and safeguards
 
-```mermaid
-flowchart TB
-  P["Presentation & Browser State<br/>app/page.tsx · app/layout.tsx"] --> API["API Routes<br/>app/api/review/route.ts · app/api/health/route.ts"]
-  API --> D["Pure Domain (browser + server)<br/>lib/schema.ts · lib/review.ts · lib/rules/extractor.ts<br/>lib/verify/* · lib/brief/* · lib/redact.ts · data/*.json"]
-  P -- "Client fallback" --> D
-  API --> EXT["External AI Adapter<br/>lib/llm/client.ts · lib/llm/prompt.ts -> @google/genai"]
-  EXT -. "Item schema only" .-> D
-```
+| What | Limit |
+| --- | --- |
+| Request text | 10 to 5,000 characters. The body is capped at 64 KB for a review, 128 KB for creating a link and 16 KB for answers. |
+| Rate limit | 10 requests a minute per IP across review, merge, scope check, link creation, answers, approval and delete. Opening a link has its own limit of 60 a minute. The count is shared through Upstash Redis, using a hashed IP. If Redis is unavailable, each server instance keeps its own count. |
+| Headers | HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy, and a CSP without script rules (`frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`). |
+| Errors and logs | Errors are generic. Logs contain error messages only, never client text. |
+| Health | `GET /api/health` returns `{ ok, status, llm, timestamp }`. |
 
-The codebase separates the browser interface, API route handlers, pure verification and scoring logic, and the external Gemini adapter so the core checking logic can run identically in both the browser and the server.
-
-### Boundary rules and enforcement
-
-| Boundary rule | Reality in code | Enforced in `eslint.config.mjs`? |
-| --- | --- | --- |
-| UI (`app/page.tsx`) must not import `lib/llm/*` | **Respected** — `app/page.tsx` only imports `@/data/samples.json`, `@/lib/review`, and `@/lib/schema` | **Yes** — `no-restricted-imports` stops the page and browser code from importing `@/lib/llm`, `@google/genai`, `@upstash/*` or `@/lib/sharedRateLimit` |
-| Domain (`lib/verify/*`, `lib/brief/*`, `lib/rules/*`) stays pure (no Node/network/LLM imports) | **Respected** — pure TypeScript + JSON only (`lib/brief/*` and `lib/rules/extractor.ts` import `lib/verify/checklist.ts` as well as `lib/schema.ts` and `data/*.json`) | **Yes** — `no-restricted-imports` stops domain code from importing `@/lib/llm`, `next`, `node:*`, `@google/genai` or `@/app/*` |
-| Client-side PII redaction before sending to `/api/review` | **Not implemented** — `app/page.tsx` shows a user tip; `redactPII` runs only server-side in `app/api/review/route.ts` | N/A |
-
----
-
-## 5. Guarantees and limits
-
-| Area | Implemented behavior / limit | Source |
-| --- | --- | --- |
-| Body size cap | `64 KB` (`65,536` bytes/chars) -> HTTP `413` (`payload_too_large`) | `app/api/review/route.ts:11-18` |
-| Malformed JSON | HTTP `400` (`invalid_input`, no internal detail exposed) | `app/api/review/route.ts:19-34` |
-| Request text length | `10` to `5,000` characters (trimmed) -> HTTP `400` (`invalid_input`) | `lib/schema.ts:88`, `app/api/review/route.ts:23-34`, `app/page.tsx:10,148-149` |
-| Rate limiting | `10` requests a minute per IP (first `x-forwarded-for` address) on `/api/review`, `/api/merge`, `/api/scope-check` and the `/api/briefs` routes -> HTTP `429` (reading a link, which the builder's page polls, has its own count of 60 a minute) with `Retry-After`. With `UPSTASH_REDIS_REST_URL` / `_TOKEN` (or Vercel's `KV_REST_API_URL` / `_TOKEN`) set, one shared count in Upstash Redis across all instances: a one-minute window keyed by a SHA-256 hash of the IP, expiring after two minutes. Without the keys, or if Redis fails or takes over 2 s, it falls back to a per-instance in-memory sliding window | `lib/sharedRateLimit.ts` (`checkReviewRateLimit` for `/api/review`, `limitRequest` for the others), in-memory fallback `lib/rateLimit.ts` (`checkRateLimit`, `memoryLimit`) |
-| Answer Merge | `POST /api/merge { text, answers, mode, prevItems }`: Hybrid extracts items from the redacted answers with Gemini, runs the same code gates on them, then merges into `prevItems` (a changed confirmed value becomes `unclear`). Falls back to rules without a key or on error, and to a browser-side rules merge if the API can't be reached | `app/api/merge/route.ts`, `lib/mergeClient.ts` (`mergeReview`) |
-| LLM provider & model | Google Gemini via `@google/genai`, code default `gemini-3.8-flash` (`GEMINI_MODEL` override); one retry on `gemini-3.6-flash` (`GEMINI_BACKUP_MODEL` override). The live deploy sets `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` | `package.json:15`, `lib/llm/client.ts:1,13` |
-| LLM timeout & retry | `15,000 ms` (`15s`) timeout per attempt via `AbortController`; on any failure, one retry on the backup model, then fallback to rules | `lib/llm/client.ts:12-15,65-98` |
-| PII redaction | Server masks emails (`[REDACTED_EMAIL]`) and phones (`[REDACTED_PHONE]`) before LLM call; quotes verified against original text | `app/api/review/route.ts:40-48`, `lib/redact.ts:25-39` |
-| Checklist fields | `10` fixed fields (`scope`, `pages`, `features`, `content_owner`, `design_refs`, `deadline`, `budget`, `hosting`, `done_criteria`, `revisions`), weights sum to `100`; omitted fields become `missing` | `data/checklist.website.json`, `lib/verify/checklist.ts` |
-| Project types | Two checklists with the same 10 field ids: **website** and **software / web app** (Product goal, Screens and modules, Features and integrations, Data and content, Users and design, Deadline, Budget, Infrastructure, Acceptance criteria, Support and maintenance). `detectProjectType` picks software when software words (app, platform, dashboard, API, AI, computer vision…) clearly outnumber website words; the user can switch type, which re-runs the review with `projectType` set. The type sets titles, weights, default questions and the AI prompt's field descriptions, and is saved with the review (`projectType`, default `website` for older drafts) | `data/checklist.software.json`, `lib/verify/checklist.ts` (`checklistFor`, `detectProjectType`), `lib/llm/prompt.ts` |
-| Clarity Score | `0`–`100` integer; `confirmed` = full weight, `unclear` = half weight, `missing` = `0`, rounded; bands: `>= 80` with no `unclear` item Ready, `40–79` (or `>= 80` with any `unclear` item) Needs answers, `< 40` Not ready; the score's colour follows the band | `lib/brief/clarity.ts:4-39` |
-| Follow-up questions | `0` to `8` questions (`.slice(0, 8)`), at most 1 per non-confirmed field, ranked by `impactWeight * fieldWeight * labelBoost` (`scope`/`cost`=3, `timeline`=2; `missing`=1.0, `unclear`=0.8) | `lib/brief/assemble.ts:16-20,89-118` |
-| Output contract | Final `ReviewResponse` validated via `ReviewResponse.parse(...)` (Zod) | `lib/review.ts:36`, `lib/schema.ts:93-100` |
-| Persistence | Browser `localStorage` draft (`"briefready-draft"`), unless turned off in Settings. A review is stored on the server only when the builder creates a client link (consent required, 14 days, deletable); see section 3b | `lib/draft.ts`, `lib/supabase/server.ts` |
-| Known limits | In-memory links (no Supabase keys) vanish on restart; project type is guessed from keyword counts | `lib/supabase/server.ts`, `lib/verify/checklist.ts` |
-| Health check | `GET /api/health` returns `{ ok: true, status: "healthy", llm: boolean, timestamp }` | `app/api/health/route.ts:3-5` |
+See [security-audit.md](security-audit.md) for the full security review.
