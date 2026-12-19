@@ -109,7 +109,7 @@
     <tr><td>1</td><td>Open the live link and click <b>Review the vague one</b>.</td><td>A score of about 21/100, "Not ready to quote".</td></tr>
     <tr><td>2</td><td>Open the <b>Questions</b> tab, tick the consent box and click <b>Create link</b>.</td><td>A client link that works for 14 days, and a WhatsApp button.</td></tr>
     <tr><td>3</td><td>Open the link in another tab, answer the questions and click <b>Approve brief</b>.</td><td>"Approved on …" with every answer dated.</td></tr>
-    <tr><td>4</td><td>Back on the first tab, click <b>Check for answers</b>, then paste "Can you also add online payments?" under <b>After approval</b>.</td><td>The score goes up, and payments is flagged as <b>New</b> with a change request to send.</td></tr>
+    <tr><td>4</td><td>Go back to the first tab and wait a few seconds. Then paste "Can you also add online payments?" under <b>After approval</b>.</td><td>Within 15 seconds "Client approved the brief" pops up and the score goes up. Payments is flagged as <b>New</b>, with a change request to send.</td></tr>
   </tbody>
 </table>
 
@@ -237,7 +237,7 @@
         <li>Up to 8 questions, ranked by impact, each tagged Scope, Cost or Timeline. Reorder, edit, copy or remove any of them.</li>
         <li>Three tones for the message: Friendly, Formal and WhatsApp. Saved terms ("2 revision rounds included") can be added in one tap.</li>
         <li>Paste the client's reply and the brief updates with their words; a brief history shows what changed.</li>
-        <li><b>Client link</b>: the client answers one question per card and approves the brief. Share it on WhatsApp, send a reminder, check for answers.</li>
+        <li><b>Client link</b>: the client answers one question per card and approves the brief. Share it on WhatsApp or send a reminder. The builder's page checks the link every 15 seconds and pops up a message when the client answers or approves.</li>
       </ul></td></tr>
     <tr><td><b>After approval</b></td><td><ul><li><b>Scope check</b>: paste the client's next message; each new or changed request is flagged with their quote, and a change request is drafted in three tones.</li></ul></td></tr>
     <tr><td><b>Compare</b></td><td><ul><li>Paste two versions of a request and see which is closer to ready to quote, then load the one you want.</li></ul></td></tr>
@@ -246,6 +246,9 @@
       <li>Dark, light or device theme; default tone; choose whether the last request is kept in this browser; one button clears everything saved on the device.</li>
       <li>Emails and phone numbers are masked before anything reaches the AI. Client text isn't logged.</li>
       <li>Installs as an app (PWA). Keyboard and screen-reader friendly, checked by an automated accessibility scan.</li></ul></td></tr>
+    <tr><td><b>Small things that help</b></td><td><ul>
+      <li>The Review button stays in view on a laptop screen; empty or 3-word requests aren't sent; a status shows while the AI is working.</li>
+      <li>On a 375 px phone nothing scrolls sideways, and buttons on the client page are at least 44 px tall to tap.</li></ul></td></tr>
   </tbody>
 </table>
 
@@ -268,7 +271,7 @@
     <tr><td>Consent box before a link is made</td><td>This is the first time client text is stored on a server. The builder has to agree to it on the client's behalf.</td></tr>
     <tr><td>Random ID, 14-day expiry, delete on both sides</td><td>The link can't be guessed, doesn't live forever, and either person can remove it. Expired rows are cleaned up automatically.</td></tr>
     <tr><td>The client never sees the builder's notes</td><td>The client page shows only the questions and what is already agreed, not the original request or the reasons.</td></tr>
-    <tr><td>Answers update the builder's own review</td><td>The builder doesn't re-enter anything: the score rises and answered questions disappear.</td></tr>
+    <tr><td>Answers update the builder's own review</td><td>The builder doesn't re-enter anything. Their page checks the link every 15 seconds, the score rises and answered questions disappear.</td></tr>
   </tbody>
 </table>
 <p><b>Result:</b> the full journey (review → link → client answers → approve → builder sees "Approved" → scope check → delete) runs as one end-to-end test at desktop and phone sizes, including an accessibility scan of the client page. It passes.</p>
@@ -470,6 +473,8 @@ Every one of these gaps has a concrete next step on the roadmap (section 6). The
   <li>Client's reply pasted → brief history shows the change in their words.</li>
   <li>Questions reordered, edited and copied in each tone; brief exported as text, Markdown and PDF.</li>
   <li>Refresh → Restore brings the review back; Discard forgets it; a message shared from WhatsApp lands in the box.</li>
+  <li>The builder's page picks up the client's approval on its own within 15 seconds.</li>
+  <li>On a 375 px phone: no sideways scrolling, 44 px touch targets, and the client's "expired or deleted" page passes the accessibility scan.</li>
   <li>Saved terms, Compare and Settings (theme, tone, don't save).</li>
 </ul>
 
