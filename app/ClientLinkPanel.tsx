@@ -268,7 +268,7 @@ export function ClientLinkPanel({
               data-testid="link-consent"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-1 size-4 accent-primary"
+              className="mt-0.5 size-5 shrink-0 accent-primary"
             />
             <span>
               Store this brief and the client&apos;s answers on BriefReady&apos;s server for 14 days, so the link works. Emails and phone

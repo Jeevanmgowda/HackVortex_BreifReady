@@ -1683,9 +1683,9 @@ export default function Home() {
                       {result.checklist.map((c) => (
                         <div
                           key={c.field}
-                          className="flex gap-4 border-b border-line py-2.5"
+                          className="flex flex-col gap-0.5 border-b border-line py-2.5 sm:flex-row sm:gap-4"
                         >
-                          <dt className="w-36 shrink-0 text-sm font-semibold">
+                          <dt className="text-sm font-semibold sm:w-36 sm:shrink-0">
                             {c.title}
                           </dt>
                           <dd className="min-w-0">
@@ -1857,12 +1857,13 @@ export default function Home() {
                         <li
                           key={q.field}
                           data-testid={`question-${q.field}`}
-                          className="flex gap-3 rounded-2xl border border-line/70 p-3.5"
+                          className="flex flex-wrap gap-3 rounded-2xl border border-line/70 p-3.5 sm:flex-nowrap"
                         >
                           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
                             {n + 1}
                           </span>
-                          <div className="min-w-0 flex-1">
+                          {/* On phones the move and edit buttons wrap under the question instead of squeezing it. */}
+                          <div className="min-w-0 flex-1 basis-[calc(100%-2.25rem)] sm:basis-0">
                             {editingQ === q.field ? (
                               <form
                                 onSubmit={(e) => {
@@ -1928,7 +1929,7 @@ export default function Home() {
                             )}
                           </div>
                           {editingQ !== q.field && (
-                            <div className="flex shrink-0 items-start gap-1">
+                            <div className="ml-9 flex shrink-0 items-start gap-1 sm:ml-0">
                               <button
                                 type="button"
                                 data-testid={`question-up-${q.field}`}

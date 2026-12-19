@@ -48,13 +48,15 @@ This is a defensive review against 30 common web-app checks. It covers code read
 | 29 | Mass assignment | Pass (by design) | Every write is parsed with an explicit Zod schema. `POST /api/briefs` stores a review sent by the builder, but it's schema-checked and redacted, and only the builder's own brief is affected. `answers`, `approvedAt` and `expiresAt` are set only by the server. | – |
 | 30 | Security misconfiguration | Pass, with gap M1 | Live headers: HSTS (2 years, preload), `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy and Permissions-Policy; no `X-Powered-By`. Errors are generic, and logs hold only error messages, never client text. Missing: CSP (M1). | Medium (M1) |
 
-## Fix plan (not applied; waiting for approval)
+## Fix plan
+
+M1 is fixed in this PR. The rest wait for approval.
 
 | ID | Issue | Fix | Risk of the fix |
 |---|---|---|---|
-| M1 | No Content-Security-Policy | Add a header in `next.config.ts`: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`. A full `script-src` policy needs a per-request nonce, which would make every page dynamic, so leave it out for now. | Low: these rules don't touch scripts or styles. |
+| M1 | No Content-Security-Policy (**fixed in this PR**) | Added a header in `next.config.ts`: `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`. A full `script-src` policy needs a per-request nonce, which would make every page dynamic, so leave it out for now. | Low: these rules don't touch scripts or styles. |
 | M2 | Dev-only vulnerable test tools | Upgrade `vitest` and `@vitest/coverage-v8` from 3.x to 5.x, then re-run all tests. | Medium: a major version; config or mocks may need changes. |
-| L1 | `GET /api/briefs/[id]` isn't rate limited (the builder polls it every 20 s) | Add a looser limit, for example 60 a minute per IP. | Low |
+| L1 | `GET /api/briefs/[id]` isn't rate limited (the builder polls it every 20 s) | Add a separate, looser limit, for example 60 a minute per IP. The shared 10-a-minute limit would block normal polling. | Low |
 | L2 | Two answer submissions at the same moment can overwrite each other (noted in the code as a known shortcut) | Add a version column and update only `where version = n`, retrying once. | Low; needs a schema change |
 | L3 | Anyone with the link can approve or delete it | Accepted for the demo (it's how the client approves without a login). Later: give the builder a separate owner token for delete. | – |
 | L4 | Another site can POST to `/share` and prefill the text box | Accepted: nothing is sent until the user taps Review, and this is how the Android share sheet works. | – |
@@ -66,3 +68,11 @@ npm audit --omit=dev           # production dependencies
 npm run lint && npm run typecheck && npm run test:coverage
 npx playwright test             # includes /share escaping and accessibility scans
 ```
+
+## Mobile check
+
+Every screen was checked at 320 px wide: home, the Items, Brief, Checklist and Questions tabs, the Settings and Compare windows, and the client link page. Nothing scrolls sideways. Two layouts were fixed in this PR:
+- Question rows: the move and Edit buttons now wrap under the question, instead of squeezing it to one word per line.
+- Brief rows: the field name now sits above its value on phones.
+
+The link consent checkbox is also larger, so it's easier to tap.
