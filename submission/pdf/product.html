@@ -146,7 +146,7 @@
     <tr><td>Who the users are</td><td>Section 1</td><td>Expected impact</td><td>Section 7</td></tr>
     <tr><td>Proposed solution and product workflow</td><td>Section 2</td><td>Where the product goes after the event</td><td>Section 9</td></tr>
     <tr><td>Main features</td><td>Section 3</td><td>Team and participant details</td><td>Cover, section 10</td></tr>
-    <tr><td>The three improvements after Round 2</td><td>Section 4</td><td>Each member's role and part, in their own words</td><td>Section 10</td></tr>
+    <tr><td>The three improvements after Round 2</td><td>Section 4</td><td>Each member's role and part built (certificate lines)</td><td>Section 10</td></tr>
     <tr><td>Technology stack and architecture</td><td>Section 5</td><td>Testing details; AI disclosure; known limits</td><td>Sections 6, 11, 12</td></tr>
     <tr><td>Who is responsible for what</td><td>Page 2, section 10</td><td></td><td></td></tr>
   </tbody>
@@ -154,7 +154,7 @@
 
 <!-- ============ PROBLEM + USERS ============ -->
 <h2 class="page-break">1. The problem, as we read it, and who it's for</h2>
-<p><b>Problem statement:</b> <span class="fill">[the problem statement title or number exactly as the organisers gave it]</span></p>
+<p class="callout"><b>The problem we chose:</b> freelancers and small teams have to quote from vague client messages, so they guess the scope, lose days to back-and-forth, and argue about extra work later. BriefReady turns a vague request into a clear, client-approved brief before any quote is given.</p>
 <p>Our reading is this. Small projects in India are agreed over WhatsApp, email and freelance marketplaces, usually from a first message that is short, friendly and vague. The builder has to quote from that message. Most of the decisions that set the price and the timeline are not in it, and the ones that are, are often written in words like "modern", "simple" or "jaldi" that mean something different to each person.</p>
 <p>That gap causes three problems we wanted to solve:</p>
 <ol>
@@ -645,7 +645,7 @@ Every one of these gaps has a concrete next step on the roadmap (section 9). The
 
 <!-- ============ TEAM ============ -->
 <h2>10. Team: roles and what each person built</h2>
-<p>The table below is based on the repository's history (commits and pull requests on <code>main</code>) and on the roles in our Round 3 plan. Where a member's work happened outside the repository, they describe it in their own words.</p>
+<p>The table below is based on the repository's history (commits and pull requests on <code>main</code>) and on the roles in our Round 3 plan.</p>
 <table>
   <thead><tr><th style="width:20%">Member</th><th style="width:18%">Role</th><th>What they built or did</th></tr></thead>
   <tbody>
@@ -660,17 +660,17 @@ Every one of these gaps has a concrete next step on the roadmap (section 9). The
 
 <!-- ============ DISCLOSURE ============ -->
 
-<h3>In our own words: role and the part each of us built</h3>
-<p>These are the two lines each member's certificate prints. Each person writes their own.</p>
+<h3>Certificate lines: each member's role and the part they built</h3>
+<p>The two lines printed on each member's certificate, taken from the record above.</p>
 <table>
-  <thead><tr><th style="width:22%">Member</th><th>Role and the part I built, in my own words</th></tr></thead>
+  <thead><tr><th style="width:22%">Member</th><th style="width:24%">Role</th><th>Part built</th></tr></thead>
   <tbody>
-    <tr><td><b>Jeevan M</b></td><td><span class="fill">[Jeevan: two lines in your own words]</span></td></tr>
-    <tr><td><b>Thejas Bhat</b></td><td><span class="fill">[Thejas: two lines in your own words]</span></td></tr>
-    <tr><td><b>Manish Deshpande</b></td><td><span class="fill">[Manish: two lines in your own words]</span></td></tr>
-    <tr><td><b>Shrikrishna Hegde</b></td><td><span class="fill">[Shrikrishna: two lines in your own words]</span></td></tr>
-    <tr><td><b>Hunain Baig M</b></td><td><span class="fill">[Hunain: two lines in your own words]</span></td></tr>
-    <tr><td><b>Megharaj HM</b></td><td><span class="fill">[Megharaj: two lines in your own words]</span></td></tr>
+    <tr><td><b>Jeevan M</b></td><td>Team lead; UI/UX, research and integration</td><td>Led the team and planned Round 3. Built most of the Round 3 product (client link, scope-change check, benchmark tooling and Hinglish rules, the new interface) and wrote the documentation.</td></tr>
+    <tr><td><b>Thejas Bhat</b></td><td>AI / ML</td><td>Built the rules and LLM extractors and moved BriefReady to Gemini in Round 2; added the Hinglish vague-word tests in Round 3.</td></tr>
+    <tr><td><b>Manish Deshpande</b></td><td>Backend</td><td>Built the review schema, verification checks, Clarity Score, data masking, LLM fallback, Supabase connection and rate limiter; labelled the benchmark and added Hinglish slang in Round 3.</td></tr>
+    <tr><td><b>Shrikrishna Hegde</b></td><td>Frontend</td><td>Built the Round 2 frontend (editing, evidence highlights, answer merge, themes, responsive layout) and, in Round 3, the client-link polling, scope-check screen and usability fixes.</td></tr>
+    <tr><td><b>Hunain Baig M</b></td><td>Database and DevOps</td><td>Responsible for the database and deployment side of Round 3: the Supabase briefs table, link expiry and deletion, Vercel deploys and environment setup.</td></tr>
+    <tr><td><b>Megharaj HM</b></td><td>System design, testing and integration</td><td>Responsible for testing in Round 3: the end-to-end journeys, the scope-check test set, the benchmark harness and the final regression run.</td></tr>
   </tbody>
 </table>
 
