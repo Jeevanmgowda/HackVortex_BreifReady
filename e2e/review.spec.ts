@@ -184,3 +184,21 @@ test("score ring, expandable items, question tools and Save as PDF", async ({ pa
   await page.emulateMedia({ media: "screen" });
   await expect(page.getByTestId("print-brief")).toBeHidden();
 });
+
+test("a message shared from another app lands in the text box", async ({ page, request }) => {
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest.share_target).toMatchObject({ action: "/share", method: "POST" });
+
+  // The share sheet posts a form to /share; the message must not end up in the URL.
+  await page.goto("/");
+  await page.evaluate(() => {
+    const f = Object.assign(document.createElement("form"), { method: "POST", action: "/share" });
+    f.innerHTML = '<input name="text" value="Bhai gym website chahiye, next week tak">';
+    document.body.append(f);
+    f.submit();
+  });
+  await expect(page.getByTestId("paste-textarea")).toHaveValue("Bhai gym website chahiye, next week tak");
+  expect(page.url()).not.toContain("Bhai");
+  await page.reload();
+  await expect(page.getByTestId("paste-textarea")).not.toHaveValue(/Bhai gym/);
+});
