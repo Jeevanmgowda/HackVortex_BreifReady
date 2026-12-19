@@ -57,6 +57,8 @@ const RULES: Rule[] = [
   { field: "budget", re: r("\\b\\d+(?:\\.\\d+)?\\s?(?:hazaar|hazar|hajar|lakh|lakhs|lac)\\b(?:\\s?(?:rupees|rupaye|rupay|rs))?"), label: "confirmed", scope: "match", reason: "The client gives an amount." },
 
   { field: "budget", re: r("\\bbudget\\b[^.!?\\n\\d]{0,20}\\b(?:flexible|open|negotiable|not fixed|tbd)\\b|\\b(?:flexible|open|negotiable)\\s+budget\\b"), label: "unclear", scope: "match", reason: "Budget is mentioned but no amount is given." },
+  // Hinglish budget uncertainty: "Budget thoda kam hai", "Kitna lagega?", "Sasta wala chahiye".
+  { field: "budget", re: r("\\b(?:budget\\b[^.!?\\n]{0,30}\\b(?:thoda\\s+(?:kam|kam\\s+hai)|kam\\s+hai)|kitna\\s+lagega|sasta\\s+w(?:ala|la)\\s+chahiye)\\b"), label: "unclear", scope: "match", reason: "Budget is mentioned but no amount is given." },
 
   { field: "hosting", re: r("\\b(?:domain|hosting)\\b[^.!?\\n]{0,30}\\b(?:not decided|undecided|tbd|unsure|don'?t know|haven'?t decided|not sure|pending|later|yet)\\b|\\b(?:not decided|undecided|don'?t know|haven'?t decided|not sure)\\b[^.!?\\n]{0,30}\\b(?:domain|hosting)\\b"), label: "unclear", scope: "sentence", reason: "Hosting is mentioned but not yet decided." },
   { field: "hosting", re: r("\\b(?:hostinger|godaddy|namecheap|cloudflare|vercel|netlify|aws|digitalocean|bluehost|siteground)\\b|\\b(?:have|own|bought|purchased|got|already have|using|with|on)\\b[^.!?\\n]{0,25}\\b(?:domain|hosting|hosted)\\b|\\b(?:domain|hosting)\\b[^.!?\\n]{0,25}\\b(?:is ready|already bought|purchased|owned|sorted|set up|setup|on|with)\\b"), label: "confirmed", scope: "sentence", reason: "The client says how domain or hosting is handled." },
