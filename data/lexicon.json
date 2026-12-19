@@ -191,6 +191,16 @@
       "term": "kam budget",
       "field": "budget",
       "reason": "\"kam budget\" gives no amount."
+    },
+    {
+      "term": "thoda kam",
+      "field": "budget",
+      "reason": "Says the budget is low but gives no figure."
+    },
+    {
+      "term": "kitna lagega",
+      "field": "budget",
+      "reason": "Asks the price but gives no budget."
     }
   ]
 }

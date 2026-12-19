@@ -65,7 +65,8 @@ it("reports benchmark accuracy grouped by writing style on eval/corpus/real.json
     const items = reviewRules(req.text, req.projectType ?? "website").items;
 
     for (const item of items) {
-      if (item.label === "confirmed" && (!item.quote || !req.text.includes(item.quote))) {
+      // Every quote shown to the user, Confirmed or Unclear, must be the client's exact words.
+      if (item.label !== "missing" && (!item.quote || !req.text.includes(item.quote))) {
         inventedQuotes++;
       }
     }

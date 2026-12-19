@@ -2054,7 +2054,7 @@ export default function Home() {
           href="https://github.com/Jeevanmgowda/HackVortex_BreifReady/blob/main/eval/benchmark.md"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
+          className="text-xs font-medium text-muted underline underline-offset-2 hover:text-ink"
         >
           How accurate is this?
         </a>
