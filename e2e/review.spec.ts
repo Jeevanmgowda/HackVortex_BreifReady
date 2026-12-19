@@ -131,3 +131,56 @@ test("no serious or critical accessibility problems, before and after a review",
   await expect(page.getByText("Not ready to quote").filter({ visible: true }).first()).toBeVisible();
   expect(await scan()).toEqual([]);
 });
+
+test("sample cards fill the text box, and Clear empties it", async ({ page }) => {
+  await page.getByTestId("sample-option-sample_hinglish").click();
+  await expect(page.getByTestId("paste-textarea")).toHaveValue(/Bhai mujhe/);
+  await expect(page.getByTestId("paste-textarea")).toBeFocused();
+  await page.getByTestId("clear-request-button").click();
+  await expect(page.getByTestId("paste-textarea")).toHaveValue("");
+  await expect(page.getByTestId("clear-request-button")).toHaveCount(0);
+});
+
+test("score ring, expandable items, question tools and Save as PDF", async ({ page, browserName }) => {
+  await page.getByTestId("try-example-button").click();
+  await expect(page.getByTestId("clarity-score-text").or(page.getByTestId("mobile-sticky-clarity")).filter({ visible: true }).first()).toContainText("21");
+
+  // Gaps start open with the question to ask; a toggle closes them.
+  const pages = page.locator('[data-testid^="item-card-"]', { hasText: "Pages: To be confirmed" });
+  const toggle = pages.locator('[data-testid^="item-toggle-"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(pages).toContainText("Ask:");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(pages).not.toContainText("Ask:");
+
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  const first = page.locator('[data-testid^="question-priority-"]').first();
+  await expect(first).toHaveText("High");
+  const total = await page.locator('[data-testid^="question-remove-"]').count();
+  await expect(page.locator('[data-testid^="question-priority-"]').last()).toHaveText(total > 6 ? "Low" : total > 3 ? "Medium" : "High");
+
+  if (browserName === "chromium") {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.locator('[data-testid^="question-copy-"]').first().click();
+    await expect(page.getByTestId("toast-item")).toHaveText("Question copied");
+  }
+
+  // Remove one, then restore the originals.
+  await expect(page.getByTestId("questions-restore-button")).toHaveCount(0);
+  await page.locator('[data-testid^="question-remove-"]').first().click();
+  await expect(page.locator('[data-testid^="question-remove-"]')).toHaveCount(total - 1);
+  await expect(page.getByRole("tab", { name: /Questions/ })).toContainText(`(${total - 1})`);
+  await page.getByTestId("questions-restore-button").click();
+  await expect(page.locator('[data-testid^="question-remove-"]')).toHaveCount(total);
+
+  // Printing shows only the brief: dark text on white, with the questions.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByTestId("print-brief")).toBeVisible();
+  await expect(page.getByTestId("print-brief")).toContainText("Questions for the client");
+  await expect(page.getByTestId("review-request-button")).toBeHidden();
+  const color = await page.getByTestId("print-brief").evaluate((el) => getComputedStyle(el).color);
+  expect(color).toBe("rgb(15, 23, 42)");
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.getByTestId("print-brief")).toBeHidden();
+});
