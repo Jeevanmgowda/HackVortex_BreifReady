@@ -11,6 +11,9 @@ type Labelled = {
   projectType?: "website" | "software";
   text: string;
   labels: Record<string, { label: string; quote: string | null }>;
+  source?: string;
+  labellers?: string[];
+  heldOut?: boolean;
 };
 
 it("rules mode labels the test set as expected", () => {
@@ -51,52 +54,49 @@ it("rules mode flags the hand-labelled gaps", () => {
   expect(flagged / gaps).toBeGreaterThanOrEqual(0.9); // plan target
 });
 
-it("reports benchmark accuracy grouped by writing style on eval/corpus/real.json", () => {
-  const byStyle = new Map<string, { ok: number; total: number; flagged: number; gaps: number }>();
-  let totalOk = 0;
-  let totalFields = 0;
-  let totalFlagged = 0;
-  let totalGaps = 0;
+// A source counts once it can be checked: a link, or a note that the client shared it with permission.
+const cited = (source?: string) => /^https?:\/\//.test(source ?? "") || source === "shared-with-permission";
+// "draft" is a placeholder, not a person.
+const humans = (labellers?: string[]) => (labellers ?? []).filter((l) => l.trim() && l !== "draft").length;
+
+it("reports the benchmark on eval/corpus/real.json by writing style, project type and split", () => {
+  type Tally = { ok: number; total: number; flagged: number; gaps: number };
+  const groups = new Map<string, Tally>();
+  const add = (key: string, ok: boolean, gap: boolean, flagged: boolean) => {
+    const t = groups.get(key) ?? { ok: 0, total: 0, flagged: 0, gaps: 0 };
+    t.total++;
+    if (ok) t.ok++;
+    if (gap) t.gaps++;
+    if (gap && flagged) t.flagged++;
+    groups.set(key, t);
+  };
   let inventedQuotes = 0;
+  const reqs = realCorpus as Labelled[];
 
-  for (const req of realCorpus as Labelled[]) {
-    const style = req.style ?? "unknown";
-    const bucket = byStyle.get(style) ?? { ok: 0, total: 0, flagged: 0, gaps: 0 };
-    const items = reviewRules(req.text, req.projectType ?? "website").items;
+  for (const req of reqs) {
+    const type = req.projectType ?? "website";
+    const items = reviewRules(req.text, type).items;
+    // Every quote shown to the user, Confirmed or Unclear, must be the client's exact words.
+    for (const item of items) if (item.label !== "missing" && (!item.quote || !req.text.includes(item.quote))) inventedQuotes++;
 
-    for (const item of items) {
-      // Every quote shown to the user, Confirmed or Unclear, must be the client's exact words.
-      if (item.label !== "missing" && (!item.quote || !req.text.includes(item.quote))) {
-        inventedQuotes++;
-      }
-    }
-
+    const keys = ["Overall", `Style: ${req.style ?? "unknown"}`, `Type: ${type}`, `Split: ${req.heldOut ? "held out (not used for tuning)" : "used for tuning"}`];
     for (const [field, want] of Object.entries(req.labels)) {
       const got = items.find((i) => i.field === field)?.label;
-      totalFields++;
-      bucket.total++;
-      if (got === want.label) {
-        totalOk++;
-        bucket.ok++;
-      }
-      if (want.label !== "confirmed") {
-        totalGaps++;
-        bucket.gaps++;
-        if (got && got !== "confirmed") {
-          totalFlagged++;
-          bucket.flagged++;
-        }
-      }
+      for (const k of keys) add(k, got === want.label, want.label !== "confirmed", Boolean(got && got !== "confirmed"));
     }
-    byStyle.set(style, bucket);
   }
 
-  const lines = [`Real benchmark (rules): ${totalOk}/${totalFields} (${((100 * totalOk) / totalFields).toFixed(1)}%), gap recall ${totalFlagged}/${totalGaps} (${((100 * totalFlagged) / totalGaps).toFixed(1)}%), invented quotes: ${inventedQuotes}`];
-  for (const [style, b] of byStyle.entries()) {
-    lines.push(`  - ${style}: accuracy ${b.ok}/${b.total} (${((100 * b.ok) / b.total).toFixed(1)}%), gap recall ${b.flagged}/${b.gaps} (${((100 * b.flagged) / b.gaps).toFixed(1)}%)`);
-  }
-  console.log(lines.join("\n"));
+  const f = (a: number, b: number) => (b ? `${a}/${b} (${((100 * a) / b).toFixed(1)}%)` : "n/a");
+  const lines = [...groups].sort(([a], [b]) => (a === "Overall" ? -1 : b === "Overall" ? 1 : a.localeCompare(b))).map(([k, t]) => `  ${k}: accuracy ${f(t.ok, t.total)}, gap recall ${f(t.flagged, t.gaps)}`);
+  console.log(
+    [
+      `Real benchmark (rules), ${reqs.length} requests, invented quotes: ${inventedQuotes}`,
+      ...lines,
+      `  Sources cited: ${reqs.filter((r) => cited(r.source)).length}/${reqs.length}; labelled by two people: ${reqs.filter((r) => humans(r.labellers) >= 2).length}/${reqs.length}`,
+    ].join("\n"),
+  );
 
+  const all = groups.get("Overall")!;
   expect(inventedQuotes).toBe(0);
-  expect(totalFlagged / totalGaps).toBeGreaterThanOrEqual(0.9);
+  expect(all.flagged / all.gaps).toBeGreaterThanOrEqual(0.9);
 });
