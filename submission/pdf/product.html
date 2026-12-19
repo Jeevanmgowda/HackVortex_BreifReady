@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BriefReady: Round 3 product document</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 20mm 17mm; }
+  :root { --ink:#0f172a; --body:#334155; --muted:#64748b; --line:#cbd5e1; --soft:#f1f5f9; --teal:#0f766e; --violet:#6d28d9; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Noto Sans", Arial, sans-serif; color: var(--body); font-size: 10.4pt; line-height: 1.55; margin: 0; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; color: var(--ink); line-height: 1.2; }
+  h1 { font-size: 40pt; margin: 4px 0 6px; letter-spacing: -0.5px; }
+  h2 { font-size: 19pt; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1.5px solid var(--line); break-after: avoid; }
+  h3 { font-size: 13pt; margin: 18px 0 6px; break-after: avoid; }
+  p { margin: 6px 0 8px; }
+  .kicker { color: var(--teal); font-weight: 700; letter-spacing: 1.4px; font-size: 9pt; text-transform: uppercase; }
+  .sub { font-size: 15pt; color: var(--body); margin: 0 0 10px; }
+  .meta { font-size: 9pt; color: var(--muted); border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px; }
+  .meta b { color: var(--body); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.3pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th { background: var(--ink); color: #fff; text-align: left; font-weight: 600; padding: 7px 9px; }
+  td { border: 1px solid var(--line); padding: 6px 9px; vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #f8fafc; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.6pt; background: var(--soft); padding: 1px 4px; border-radius: 3px; color: #1e293b; }
+  .page-break { break-before: page; }
+  .avoid { break-inside: avoid; }
+  .callout { border-left: 4px solid var(--teal); background: #f0fdfa; padding: 9px 13px; margin: 10px 0; border-radius: 0 6px 6px 0; }
+  .callout.warn { border-color: var(--warn); background: #fffbeb; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .stat b { display: block; font-family: Georgia, serif; font-size: 21pt; color: var(--ink); line-height: 1.1; }
+  .stat span { font-size: 8.6pt; color: var(--muted); }
+  .links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .links div { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 9.4pt; }
+  .links b { display: block; font-size: 8.4pt; text-transform: uppercase; letter-spacing: 1px; color: var(--teal); }
+  a { color: var(--violet); text-decoration: none; }
+  figure { margin: 10px 0 14px; break-inside: avoid; }
+  figure img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .three-one { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; align-items: start; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 1px 7px; border-radius: 10px; }
+  .t-done { background: #dcfce7; color: var(--ok); } .t-part { background: #fef3c7; color: var(--warn); } .t-open { background: #fee2e2; color: var(--bad); }
+  .fill { background: #fef9c3; outline: 1px dashed #ca8a04; padding: 1px 4px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  ul { margin: 4px 0 8px; padding-left: 20px; } li { margin: 2px 0; }
+  .small { font-size: 8.8pt; color: var(--muted); }
+  .team { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 8px; margin: 12px 0; }
+  .team .name { font-family: Georgia, serif; font-size: 15pt; color: var(--ink); font-weight: 700; }
+  .team .name span { font-family: "Segoe UI", Arial, sans-serif; font-size: 8.4pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--teal); margin-right: 8px; }
+  .members { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 14px; margin-top: 6px; font-size: 9.4pt; }
+  .members b { color: var(--ink); } .members i { color: var(--muted); font-style: normal; font-size: 8.6pt; display: block; margin-top: -2px; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="kicker">We Code Coders Hackathon · Round 3 · Final product document</div>
+<h1>BriefReady</h1>
+<p class="sub">Check a client request before you quote.</p>
+<div class="meta"><b>Date:</b> 19 December 2026 · <b>Live:</b> no sign-in needed · <b>Repository:</b> public, with a README to run it</div>
+
+<div class="links">
+  <div><b>Working project</b><a href="https://hack-vortex-breif-ready.vercel.app/">hack-vortex-breif-ready.vercel.app</a></div>
+  <div><b>Source code</b><a href="https://github.com/Jeevanmgowda/HackVortex_BreifReady">github.com/Jeevanmgowda/HackVortex_BreifReady</a></div>
+</div>
+
+<div class="team">
+  <div class="name"><span>Team</span>HackVortex</div>
+  <div class="members">
+    <div><b>Jeevan M</b> (team lead)<i>UI/UX, research and integration</i></div>
+    <div><b>Thejas Bhat</b><i>AI / ML</i></div>
+    <div><b>Manish Deshpande</b><i>Backend</i></div>
+    <div><b>Shrikrishna Hegde</b><i>Frontend</i></div>
+    <div><b>Hunain Baig M</b><i>Database and DevOps</i></div>
+    <div><b>Megharaj HM</b><i>System design, testing and integration</i></div>
+  </div>
+</div>
+<p>Most freelance projects in India start with a message like <i>"Hi, we need a website that looks modern, and we need it quickly."</i> That one line hides almost every decision a builder needs before they can quote: how many pages, what features, who writes the content, the budget, the deadline. Freelancers either guess, and lose money when the scope grows, or send a long list of questions and lose the client.</p>
+<p>BriefReady reads the message and splits it into what the client actually said, what is vague, and what is missing. Every point quotes the client's own words. It then drafts a brief, a 0–100 Clarity Score and a short list of questions to send back. It never fills in a detail the client didn't give.</p>
+
+
+<p>Round 3 is scored out of 100. This table maps every point to the part of this document that answers it.</p>
+<table>
+  <thead><tr><th style="width:24%">Scored on</th><th style="width:9%">Points</th><th>Where it is covered</th><th style="width:15%">Section</th></tr></thead>
+  <tbody>
+    <tr><td>Completeness</td><td>25</td><td>Every feature that works on the live link, the main journeys tested end to end, and what is left undone, stated plainly</td><td>2, 5, 9</td></tr>
+    <tr><td>The three improvements</td><td>20</td><td>Exactly the three named at Round 2: client answer link, scope-change check, real benchmark, each with its "done when" result</td><td>3</td></tr>
+    <tr><td>Reliability</td><td>20</td><td>Bad input, empty states, refreshes and repeated actions, and the fallbacks when the AI or the network fails</td><td>4, 5</td></tr>
+    <tr><td>Usability</td><td>20</td><td>The journey a freelancer follows without a walkthrough, on a phone too, with screenshots</td><td>1, 2, 3</td></tr>
+    <tr><td>Documentation and roadmap</td><td>15</td><td>Architecture, how to run it from the README, and a roadmap where each step says why and how we'll measure it</td><td>4, 6</td></tr>
+  </tbody>
+</table>
+
+<h3>At a glance</h3>
+<div class="stats">
+  <div class="stat"><b>3 / 3</b><span>Round 2 improvements delivered</span></div>
+  <div class="stat"><b>0</b><span>invented quotes in every eval we ran</span></div>
+  <div class="stat"><b>162</b><span>unit and integration tests passing</span></div>
+  <div class="stat"><b>25 / 25</b><span>reliability checks passed on the live site</span></div>
+</div>
+
+<h3>Try it in under a minute</h3>
+<table>
+  <thead><tr><th style="width:8%">Step</th><th>What to do</th><th style="width:38%">What you should see</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Open the live link and click <b>Review the vague one</b>.</td><td>A score of about 21/100, "Not ready to quote".</td></tr>
+    <tr><td>2</td><td>Open the <b>Questions</b> tab, tick the consent box and click <b>Create link</b>.</td><td>A client link that works for 14 days, and a WhatsApp button.</td></tr>
+    <tr><td>3</td><td>Open the link in another tab, answer the questions and click <b>Approve brief</b>.</td><td>"Approved on …" with every answer dated.</td></tr>
+    <tr><td>4</td><td>Back on the first tab, click <b>Check for answers</b>, then paste "Can you also add online payments?" under <b>After approval</b>.</td><td>The score goes up, and payments is flagged as <b>New</b> with a change request to send.</td></tr>
+  </tbody>
+</table>
+
+
+<h3>How we worked these three days</h3>
+<ul>
+  <li><b>Pull requests and CI, every time.</b> All 27 changes that reached <code>main</code> in Round 3 went through a pull request, and CI ran lint, type checks, tests, the build and the end-to-end suite on each one. Nothing was pushed straight to <code>main</code>.</li>
+  <li><b>The three we named came first.</b> Rule 21 judges us on the improvements we committed to at Round 2, so polish waited until all three worked.</li>
+  <li><b>We wrote the test sets before the code where we could.</b> The 30 scope-check messages were written and labelled before the check existed, so the code wasn't tuned to pass them.</li>
+  <li><b>If something isn't finished, we say so.</b> Section 9 lists every known limit, rather than leaving it for a judge to find.</li>
+</ul>
+
+<h3>Who owned what</h3>
+<p>Ownership as planned at the start of Round 3. What each person actually built is in section 7.</p>
+<table>
+  <thead><tr><th style="width:22%">Member</th><th>Round 3 focus</th><th style="width:36%">Also owned</th></tr></thead>
+  <tbody>
+    <tr><td>Jeevan M (lead)</td><td>Usability pass, product PDF, submission</td><td>Benchmark research and labelling guide</td></tr>
+    <tr><td>Thejas Bhat</td><td>Improvement 2 (scope-change check): prompt and rules</td><td>Tuning extraction against the benchmark</td></tr>
+    <tr><td>Manish Deshpande</td><td>Backend for improvements 1 and 2 (API, storage, checks)</td><td>Reliability fixes on the API</td></tr>
+    <tr><td>Shrikrishna Hegde</td><td>Frontend for improvements 1 and 2 (client page, scope-check screen)</td><td>Empty, error and loading states; mobile</td></tr>
+    <tr><td>Hunain Baig M</td><td>Supabase tables, link expiry, deletion, deploys, environment variables</td><td>README setup, <code>.env.example</code>, uptime monitor</td></tr>
+    <tr><td>Megharaj HM</td><td>Testing: end-to-end journeys, the scope-check test set, the benchmark harness</td><td>Testing details; final regression run</td></tr>
+  </tbody>
+</table>
+
+<!-- ============ CORE IDEA + JOURNEY ============ -->
+<h2 class="page-break">1. How BriefReady works</h2>
+<p>The rule we built everything around is simple: <b>the AI only suggests, and code checks every quote.</b> A language model is good at reading messy messages, but it will sometimes "remember" something the client never wrote. So the model proposes items, and plain code decides what is shown. If a quote can't be found word for word in the client's message, it can never be shown as Confirmed.</p>
+
+<figure>
+<svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#475569"/></marker></defs>
+  <g font-size="12">
+    <rect x="10" y="85" width="120" height="70" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+    <text x="70" y="115" text-anchor="middle" font-weight="700" fill="#0f172a">Client message</text>
+    <text x="70" y="134" text-anchor="middle" fill="#475569" font-size="10.5">pasted or shared</text>
+    <rect x="160" y="85" width="120" height="70" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+    <text x="220" y="115" text-anchor="middle" font-weight="700" fill="#0f172a">Mask emails</text>
+    <text x="220" y="134" text-anchor="middle" fill="#475569" font-size="10.5">and phone numbers</text>
+    <rect x="310" y="20" width="150" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+    <text x="385" y="50" text-anchor="middle" font-weight="700" fill="#4c1d95">Gemini suggests</text>
+    <text x="385" y="69" text-anchor="middle" fill="#5b21b6" font-size="10.5">items + quotes (JSON)</text>
+    <rect x="310" y="150" width="150" height="70" rx="10" fill="#e0f2fe" stroke="#0284c7"/>
+    <text x="385" y="180" text-anchor="middle" font-weight="700" fill="#075985">Built-in rules</text>
+    <text x="385" y="199" text-anchor="middle" fill="#0369a1" font-size="10.5">no key, slow, or offline</text>
+    <rect x="495" y="70" width="190" height="100" rx="10" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+    <text x="590" y="96" text-anchor="middle" font-weight="700" fill="#134e4a">Code checks</text>
+    <text x="590" y="116" text-anchor="middle" fill="#115e59" font-size="10.5">1. schema is valid</text>
+    <text x="590" y="132" text-anchor="middle" fill="#115e59" font-size="10.5">2. quote is word for word</text>
+    <text x="590" y="148" text-anchor="middle" fill="#115e59" font-size="10.5">3. vague words → Unclear</text>
+    <text x="590" y="164" text-anchor="middle" fill="#115e59" font-size="10.5">4. skipped field → Missing</text>
+    <rect x="715" y="70" width="155" height="100" rx="10" fill="#0f172a"/>
+    <text x="792" y="98" text-anchor="middle" font-weight="700" fill="#fff">Result</text>
+    <text x="792" y="118" text-anchor="middle" fill="#cbd5e1" font-size="10.5">brief · checklist</text>
+    <text x="792" y="134" text-anchor="middle" fill="#cbd5e1" font-size="10.5">Clarity Score 0–100</text>
+    <text x="792" y="150" text-anchor="middle" fill="#cbd5e1" font-size="10.5">ranked questions</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M130,120 L158,120"/><path d="M280,110 L308,62"/><path d="M280,130 L308,180"/>
+    <path d="M460,55 L493,100"/><path d="M460,185 L493,145"/><path d="M685,120 L713,120"/>
+    <path d="M385,90 L385,148" stroke-dasharray="4 3"/>
+  </g>
+  <text x="392" y="124" font-size="10" fill="#64748b">fails or</text><text x="392" y="137" font-size="10" fill="#64748b">&gt;15 s</text>
+</svg>
+<figcaption>Figure 1. One review. Whichever extractor runs, the same code checks run before anything reaches the screen.</figcaption>
+</figure>
+
+<p>Each of the 10 checklist fields (scope, pages, features, content, design, deadline, budget, hosting, what "done" means, revisions) comes back with one of three labels:</p>
+<table>
+  <thead><tr><th style="width:18%">Label</th><th>Meaning</th><th style="width:34%">Example from "modern website, quickly"</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag t-done">Confirmed</span></td><td>The client said it clearly. Counts in full towards the score.</td><td>Scope: "need you to build a website"</td></tr>
+    <tr><td><span class="tag t-part">Unclear</span></td><td>The client said something, but it can mean anything. Half credit, and a question quoting their word back.</td><td>Deadline: "quickly" → "By what date must the site be live?"</td></tr>
+    <tr><td><span class="tag t-open">Missing</span></td><td>Not mentioned at all. Zero credit, and a question.</td><td>Budget, pages, hosting …</td></tr>
+  </tbody>
+</table>
+
+<h3>The full journey, from vague message to approved brief</h3>
+<figure>
+<svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#475569"/></marker></defs>
+  <g font-size="11.5">
+    <rect x="5" y="20" width="150" height="66" rx="10" fill="#f1f5f9" stroke="#94a3b8"/><text x="80" y="46" text-anchor="middle" font-weight="700" fill="#0f172a">1. Review</text><text x="80" y="66" text-anchor="middle" fill="#475569" font-size="10.5">score, items, questions</text>
+    <rect x="180" y="20" width="150" height="66" rx="10" fill="#f1f5f9" stroke="#94a3b8"/><text x="255" y="46" text-anchor="middle" font-weight="700" fill="#0f172a">2. Ask the client</text><text x="255" y="66" text-anchor="middle" fill="#475569" font-size="10.5">copy, or send a link</text>
+    <rect x="355" y="20" width="160" height="66" rx="10" fill="#fef3c7" stroke="#d97706"/><text x="435" y="46" text-anchor="middle" font-weight="700" fill="#78350f">3. Client answers</text><text x="435" y="66" text-anchor="middle" fill="#92400e" font-size="10.5">on their own page /b/[id]</text>
+    <rect x="540" y="20" width="155" height="66" rx="10" fill="#dcfce7" stroke="#16a34a"/><text x="617" y="46" text-anchor="middle" font-weight="700" fill="#14532d">4. Client approves</text><text x="617" y="66" text-anchor="middle" fill="#166534" font-size="10.5">dated, can't change</text>
+    <rect x="720" y="20" width="155" height="66" rx="10" fill="#ede9fe" stroke="#7c3aed"/><text x="797" y="46" text-anchor="middle" font-weight="700" fill="#4c1d95">5. Scope check</text><text x="797" y="66" text-anchor="middle" fill="#5b21b6" font-size="10.5">new message vs brief</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.6" fill="none" marker-end="url(#b)"><path d="M155,53 L178,53"/><path d="M330,53 L353,53"/><path d="M515,53 L538,53"/><path d="M695,53 L718,53"/></g>
+  <path d="M435,86 C435,128 255,128 255,90" stroke="#d97706" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#b)"/>
+  <text x="345" y="148" text-anchor="middle" font-size="10.5" fill="#92400e">answers update the builder's score and questions</text>
+  <g font-size="10.5" fill="#64748b">
+    <text x="80" y="110" text-anchor="middle">Round 2</text>
+    <text x="617" y="110" text-anchor="middle">Improvement 1</text>
+    <text x="797" y="110" text-anchor="middle">Improvement 2</text>
+  </g>
+  <rect x="5" y="165" width="870" height="28" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="440" y="184" text-anchor="middle" font-size="10.5" fill="#334155">Improvement 3 (the benchmark) measures how well step 1 reads standard English, Indian English and Hinglish.</text>
+</svg>
+<figcaption>Figure 2. The main journey a judge can follow on the live link. Steps 3–5 were built in Round 3.</figcaption>
+</figure>
+
+<!-- ============ FEATURES ============ -->
+<h2 class="page-break">2. Complete list of features</h2>
+<p>Everything below works on the live link today. We left out anything that only half works.</p>
+
+<figure><img src="img/review.jpg" alt="BriefReady review screen"><figcaption>Figure 3. A review of the vague sample: highlighted quotes on the left, score and items on the right.</figcaption></figure>
+
+<table>
+  <thead><tr><th style="width:24%">Area</th><th>Feature</th></tr></thead>
+  <tbody>
+    <tr><td><b>Review a request</b></td><td>
+      <ul>
+        <li>Paste a message, tap one of 8 sample cards (including Hinglish and software ones), or share it from WhatsApp on Android.</li>
+        <li>10 checklist fields, each Confirmed, Unclear or Missing with the client's exact words. Separate checklists for websites and for software or web apps, picked from the wording and switchable.</li>
+        <li>Clarity Score 0–100 shown as a ring, with a band: Not ready to quote, Needs answers, Ready to quote.</li>
+        <li>Quotes highlighted inside the original message (green for Confirmed, amber for Unclear).</li>
+        <li>Edit, delete, accept or add any item; the score, brief and questions update straight away.</li>
+        <li>Reads Indian English and Hinglish: "next week tak", "2 hafte mein", "20 hazar", "1.5 lakh", and vague words like "jaldi", "sasta", "ekdum simple".</li>
+        <li>Works without the AI: if Gemini is down or slow, the built-in rules give the same kind of result, and the page says so.</li>
+      </ul></td></tr>
+    <tr><td><b>Ask the client</b></td><td>
+      <ul>
+        <li>Up to 8 questions, ranked by impact, each tagged Scope, Cost or Timeline. Reorder, edit, copy or remove any of them.</li>
+        <li>Three tones for the message: Friendly, Formal and WhatsApp. Saved terms ("2 revision rounds included") can be added in one tap.</li>
+        <li>Paste the client's reply and the brief updates with their words; a brief history shows what changed.</li>
+        <li><b>Client link</b>: the client answers one question per card and approves the brief. Share it on WhatsApp, send a reminder, check for answers.</li>
+      </ul></td></tr>
+    <tr><td><b>After approval</b></td><td><ul><li><b>Scope check</b>: paste the client's next message; each new or changed request is flagged with their quote, and a change request is drafted in three tones.</li></ul></td></tr>
+    <tr><td><b>Compare</b></td><td><ul><li>Paste two versions of a request and see which is closer to ready to quote, then load the one you want.</li></ul></td></tr>
+    <tr><td><b>Export</b></td><td><ul><li>Copy the brief, questions or checklist; download Markdown; save the brief as a PDF.</li></ul></td></tr>
+    <tr><td><b>Settings and privacy</b></td><td><ul>
+      <li>Dark, light or device theme; default tone; choose whether the last request is kept in this browser; one button clears everything saved on the device.</li>
+      <li>Emails and phone numbers are masked before anything reaches the AI. Client text isn't logged.</li>
+      <li>Installs as an app (PWA). Keyboard and screen-reader friendly, checked by an automated accessibility scan.</li></ul></td></tr>
+  </tbody>
+</table>
+
+<!-- ============ IMPROVEMENTS ============ -->
+<h2 class="page-break">3. Improvements completed after Round 2</h2>
+<p>At Round 2 we named three improvements. All three are done. Each one is judged below against the "done when" line we wrote in our Round 3 plan, before we started.</p>
+
+<h3>Improvement 1: client answer link and approved brief <span class="tag t-done">Done</span></h3>
+<p><b>Done when:</b> a demo goes from a vague request to an approved brief through the client's link, with every field traced to the answer it came from.</p>
+<p>Before this, a freelancer copied the questions into WhatsApp, waited, and pasted the reply back. Now they can send one link instead. The client opens it on their phone and sees only the open questions, one per card, in plain language. Every answer goes through the same checks as a review: if the client writes "15000 rupees", budget becomes Confirmed with those exact words. If they write "not sure yet", it stays Unclear and a follow-up question appears. Once every question has an answer, the client approves the brief, and the approval is dated and can't be changed.</p>
+
+<div class="three-one">
+<figure><img src="img/link.jpg" alt="Send to the client panel"><figcaption>Figure 4. The builder's side: link, WhatsApp share, expiry date, check and delete.</figcaption></figure>
+<figure><img src="img/client.jpg" alt="Client page on a phone"><figcaption>Figure 5. The client's page on a phone.</figcaption></figure>
+</div>
+
+<table class="avoid">
+  <thead><tr><th style="width:30%">Design choice</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Consent box before a link is made</td><td>This is the first time client text is stored on a server. The builder has to agree to it on the client's behalf.</td></tr>
+    <tr><td>Random ID, 14-day expiry, delete on both sides</td><td>The link can't be guessed, doesn't live forever, and either person can remove it. Expired rows are cleaned up automatically.</td></tr>
+    <tr><td>The client never sees the builder's notes</td><td>The client page shows only the questions and what is already agreed, not the original request or the reasons.</td></tr>
+    <tr><td>Answers update the builder's own review</td><td>The builder doesn't re-enter anything: the score rises and answered questions disappear.</td></tr>
+  </tbody>
+</table>
+<p><b>Result:</b> the full journey (review → link → client answers → approve → builder sees "Approved" → scope check → delete) runs as one end-to-end test at desktop and phone sizes, including an accessibility scan of the client page. It passes.</p>
+
+<h3>Improvement 2: scope-change check <span class="tag t-done">Done</span></h3>
+<p><b>Done when:</b> on a test set of follow-up messages with known in-scope and out-of-scope requests, we report the share the check flags correctly.</p>
+<p>Scope creep usually arrives in a friendly message after the work has started: "Thanks! Can you also add online payments?" Agreeing to it in passing is how freelancers end up working for free. After approval, the builder pastes the client's next message. BriefReady compares it with the approved brief and flags each request as <b>New</b> (not in the brief) or <b>Changed</b> (a different date, more pages, a new budget), quoting the client. It then drafts a polite change request asking about the extra cost and time.</p>
+
+<div class="three-one">
+<figure>
+<svg viewBox="0 0 470 330" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="c" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#475569"/></marker></defs>
+  <g font-size="11.5">
+    <rect x="10" y="10" width="210" height="52" rx="9" fill="#f1f5f9" stroke="#94a3b8"/><text x="115" y="32" text-anchor="middle" font-weight="700" fill="#0f172a">Client's new message</text><text x="115" y="50" text-anchor="middle" fill="#475569" font-size="10.5">"also add payments, by 10 May"</text>
+    <rect x="250" y="10" width="210" height="52" rx="9" fill="#dcfce7" stroke="#16a34a"/><text x="355" y="32" text-anchor="middle" font-weight="700" fill="#14532d">Approved brief</text><text x="355" y="50" text-anchor="middle" fill="#166534" font-size="10.5">features, "Live by 20 May" …</text>
+    <rect x="80" y="95" width="310" height="52" rx="9" fill="#ccfbf1" stroke="#0f766e"/><text x="235" y="117" text-anchor="middle" font-weight="700" fill="#134e4a">Find requests, field by field</text><text x="235" y="135" text-anchor="middle" fill="#115e59" font-size="10.5">same rules extractor, exact quotes only</text>
+    <rect x="80" y="180" width="310" height="52" rx="9" fill="#f1f5f9" stroke="#94a3b8"/><text x="235" y="202" text-anchor="middle" font-weight="700" fill="#0f172a">Compare with what was agreed</text><text x="235" y="220" text-anchor="middle" fill="#475569" font-size="10.5">numbers, dates, months, feature words</text>
+    <rect x="10" y="265" width="140" height="52" rx="9" fill="#fef3c7" stroke="#d97706"/><text x="80" y="287" text-anchor="middle" font-weight="700" fill="#78350f">New</text><text x="80" y="305" text-anchor="middle" fill="#92400e" font-size="10.5">not in the brief</text>
+    <rect x="165" y="265" width="140" height="52" rx="9" fill="#fee2e2" stroke="#dc2626"/><text x="235" y="287" text-anchor="middle" font-weight="700" fill="#7f1d1d">Changed</text><text x="235" y="305" text-anchor="middle" fill="#991b1b" font-size="10.5">different value</text>
+    <rect x="320" y="265" width="140" height="52" rx="9" fill="#f8fafc" stroke="#cbd5e1"/><text x="390" y="287" text-anchor="middle" font-weight="700" fill="#334155">Nothing new</text><text x="390" y="305" text-anchor="middle" fill="#64748b" font-size="10.5">"thanks", "all good"</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.5" fill="none" marker-end="url(#c)"><path d="M115,62 L190,93"/><path d="M355,62 L280,93"/><path d="M235,147 L235,178"/><path d="M200,232 L90,263"/><path d="M235,232 L235,263"/><path d="M270,232 L380,263"/></g>
+</svg>
+<figcaption>Figure 6. How a follow-up message is checked. Rules only, so every flag is the client's own words.</figcaption>
+</figure>
+<figure><img src="img/scope.jpg" alt="Scope check result"><figcaption>Figure 7. One New and one Changed request, with the change request ready to copy.</figcaption></figure>
+</div>
+
+<p><b>Result</b> (<code>npm run eval:scope</code>, 30 follow-up messages written against 5 approved briefs: 3 websites, 2 software; 15 standard English, 8 casual Indian English, 7 Hinglish):</p>
+<table class="avoid">
+  <thead><tr><th>Writing style</th><th>Messages</th><th>Fully right</th><th>Precision</th><th>Recall</th><th>Invented quotes</th></tr></thead>
+  <tbody>
+    <tr><td>All</td><td>30</td><td>90.0%</td><td>95.0%</td><td>86.4%</td><td>0</td></tr>
+    <tr><td>Standard English</td><td>15</td><td>93.3%</td><td>100.0%</td><td>91.7%</td><td>0</td></tr>
+    <tr><td>Casual Indian English</td><td>8</td><td>87.5%</td><td>80.0%</td><td>80.0%</td><td>0</td></tr>
+    <tr><td>Hinglish</td><td>7</td><td>85.7%</td><td>100.0%</td><td>80.0%</td><td>0</td></tr>
+  </tbody>
+</table>
+<p class="small">Precision: of the flags raised, the share that match a labelled request. Recall: of the labelled requests, the share that were flagged. We wrote the test set before the code and haven't edited it since. The same person wrote the labels and the check, and a few Hinglish words were added after reading these messages, so treat these numbers as an upper bound. A second labeller and a set of unseen messages come first on our roadmap.</p>
+
+<h3>Improvement 3: real benchmark, including Indian English and Hinglish <span class="tag t-part">Done, with limits stated</span></h3>
+<p><b>Done when:</b> label accuracy, missing-field recall and invented quotes (target 0) are published for each writing style, before and after tuning.</p>
+<p>Our Round 2 numbers came from 12 requests we wrote ourselves, all in tidy English. Real clients in India don't write like that. "Bhai mujhe apne gym ke liye ek website chahiye, jaldi chahiye, next week tak ho jaye to best" is a normal first message. So we built a 30-request set with 10 requests in each style (300 field decisions in all), ran the rules engine on it, tuned the rules for Hinglish, and ran it again. We also ran the AI path on the same set against the live site.</p>
+
+<figure class="avoid">
+<svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg">
+  <text x="10" y="18" font-size="12.5" font-weight="700" fill="#0f172a">Label accuracy by writing style (rules engine before and after Hinglish tuning, and the AI path)</text>
+  <g font-size="10.5" fill="#64748b">
+    <line x1="120" y1="40" x2="120" y2="225" stroke="#cbd5e1"/>
+    <text x="114" y="229" text-anchor="end">75%</text><line x1="120" y1="225" x2="870" y2="225" stroke="#e2e8f0"/>
+    <text x="114" y="170" text-anchor="end">83%</text><line x1="120" y1="166" x2="870" y2="166" stroke="#f1f5f9"/>
+    <text x="114" y="113" text-anchor="end">91%</text><line x1="120" y1="109" x2="870" y2="109" stroke="#f1f5f9"/>
+    <text x="114" y="51" text-anchor="end">100%</text><line x1="120" y1="45" x2="870" y2="45" stroke="#e2e8f0"/>
+  </g>
+  <!-- scale: y = 225 - (v-75)*7.2 -->
+  <g>
+    <!-- Standard English: 99, 99, 93 -->
+    <rect x="150" y="52.2" width="44" height="172.8" fill="#94a3b8"/><rect x="198" y="52.2" width="44" height="172.8" fill="#0f766e"/><rect x="246" y="95.4" width="44" height="129.6" fill="#7c3aed"/>
+    <!-- Indian English: 100,100,96 -->
+    <rect x="340" y="45" width="44" height="180" fill="#94a3b8"/><rect x="388" y="45" width="44" height="180" fill="#0f766e"/><rect x="436" y="73.8" width="44" height="151.2" fill="#7c3aed"/>
+    <!-- Hinglish: 83,100,96 -->
+    <rect x="530" y="167.4" width="44" height="57.6" fill="#94a3b8"/><rect x="578" y="45" width="44" height="180" fill="#0f766e"/><rect x="626" y="73.8" width="44" height="151.2" fill="#7c3aed"/>
+    <!-- Overall: 94, 99.7, 95 -->
+    <rect x="720" y="88.2" width="44" height="136.8" fill="#94a3b8"/><rect x="768" y="47.2" width="44" height="177.8" fill="#0f766e"/><rect x="816" y="81" width="44" height="144" fill="#7c3aed"/>
+  </g>
+  <g font-size="10" fill="#0f172a" text-anchor="middle" font-weight="600">
+    <text x="172" y="47">99</text><text x="220" y="47">99</text><text x="268" y="90">93</text>
+    <text x="362" y="40">100</text><text x="410" y="40">100</text><text x="458" y="69">96</text>
+    <text x="552" y="162">83</text><text x="600" y="40">100</text><text x="648" y="69">96</text>
+    <text x="742" y="83">94.0</text><text x="790" y="42">99.7</text><text x="838" y="76">95.0</text>
+  </g>
+  <g font-size="11.5" fill="#334155" text-anchor="middle">
+    <text x="220" y="244">Standard English</text><text x="410" y="244">Indian English</text><text x="600" y="244">Hinglish</text><text x="790" y="244">Overall (30)</text>
+  </g>
+  <g font-size="10.5" fill="#334155">
+    <rect x="150" y="256" width="11" height="11" fill="#94a3b8"/><text x="166" y="266">Rules, before tuning</text>
+    <rect x="300" y="256" width="11" height="11" fill="#0f766e"/><text x="316" y="266">Rules, after tuning</text>
+    <rect x="445" y="256" width="11" height="11" fill="#7c3aed"/><text x="461" y="266">AI path (Gemini, live site)</text>
+  </g>
+</svg>
+<figcaption>Figure 8. The y-axis starts at 75% so the differences are visible. Hinglish was the clear weak spot, and it was fixed with rules, not by changing labels.</figcaption>
+</figure>
+
+<table class="avoid">
+  <thead><tr><th>Writing style</th><th>Rules before</th><th>Rules after</th><th>Gaps found (after)</th><th>AI path</th><th>AI gaps found</th><th>Invented quotes</th></tr></thead>
+  <tbody>
+    <tr><td>Standard English (10)</td><td>99/100</td><td>99/100</td><td>69/69</td><td>93/100</td><td>67/69</td><td>0</td></tr>
+    <tr><td>Indian English (10)</td><td>100/100</td><td>100/100</td><td>70/70</td><td>96/100</td><td>68/70</td><td>0</td></tr>
+    <tr><td>Hinglish (10)</td><td><b>83/100</b></td><td><b>100/100</b></td><td>80/80</td><td>96/100</td><td>79/80</td><td>0</td></tr>
+    <tr><td><b>Overall (30)</b></td><td>282/300 (94.0%)</td><td>299/300 (99.7%)</td><td>219/219</td><td>285/300 (95.0%)</td><td>214/219</td><td><b>0</b></td></tr>
+  </tbody>
+</table>
+<p><b>What we tuned:</b> rules for Hinglish deadlines and amounts ("kal tak", "15 tareekh tak", "2 hafte mein", "20 hazar", "1.5 lakh") and 11 Hinglish vague words in the vague-word list ("jaldi", "fatafat", "ekdum simple", "accha sa", "sasta", "kitna lagega" …). The AI path answered all 30 itself, with a median response of 2.9 s (p90 3.5 s). Its most common miss is marking a plain "website for my shop" as Unclear when our label says Confirmed.</p>
+
+<div class="callout warn"><b>What this benchmark is not, yet.</b> We'd rather say this plainly than have a judge find it:
+<ul>
+  <li>The 30 requests are anonymised and written in the style of real ones, but we haven't recorded a source link or permission note for each, so we don't call them collected requests.</li>
+  <li>One team member labelled them. The tool for a second labeller, with agreement and Cohen's kappa, is built (<code>node eval/labels.mjs</code>) but hasn't been used yet.</li>
+  <li>All 30 are website requests, and the same set was used for tuning. The rules engine's 99.7% is therefore best read as "it now handles the phrasing we found", not as real-world accuracy.</li>
+  <li>Our plan aimed for 50 requests labelled by two people. We reached the plan's fallback size of 30, without the second labeller.</li>
+</ul>
+Every one of these gaps has a concrete next step on the roadmap (section 6). The method and every number can be re-run with <code>npm run eval</code>.</div>
+
+<h3>Other improvements since Round 2</h3>
+<table>
+  <thead><tr><th style="width:30%">Change</th><th>What it does for the user</th></tr></thead>
+  <tbody>
+    <tr><td>Hinglish and Indian-English reading</td><td>Deadlines, amounts and vague words in mixed Hindi–English are read correctly.</td></tr>
+    <tr><td>WhatsApp in and out</td><td>Share a message from WhatsApp straight into BriefReady (Android); share the client link and reminders on WhatsApp.</td></tr>
+    <tr><td>Brief history, saved terms, Compare</td><td>See what changed after each reply; reuse lines you send often; compare two versions of a request.</td></tr>
+    <tr><td>New interface</td><td>Dark and light themes, score ring, sample cards, expandable items, question tools, Save as PDF, Settings panel, short opening animation that never blocks clicks.</td></tr>
+    <tr><td>Refresh behaviour</td><td>A refresh opens a clean page with a Restore button, instead of silently reloading an old review.</td></tr>
+    <tr><td>Honest privacy text</td><td>The page now says what is stored, for how long, and how to delete it, now that links store text.</td></tr>
+    <tr><td>Documentation</td><td>README with setup and every environment variable, <code>.env.example</code>, architecture, testing and roadmap documents.</td></tr>
+  </tbody>
+</table>
+
+<!-- ============ ARCHITECTURE ============ -->
+<h2 class="page-break">4. Technical architecture and implementation</h2>
+<figure>
+<svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="d" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#475569"/></marker></defs>
+  <rect x="10" y="10" width="230" height="310" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="125" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Browser</text>
+  <g font-size="11">
+    <rect x="30" y="50" width="190" height="48" rx="8" fill="#fff" stroke="#94a3b8"/><text x="125" y="70" text-anchor="middle" font-weight="700" fill="#0f172a">Builder's page  /</text><text x="125" y="87" text-anchor="middle" fill="#64748b" font-size="10">review, questions, link, scope</text>
+    <rect x="30" y="110" width="190" height="48" rx="8" fill="#fff" stroke="#94a3b8"/><text x="125" y="130" text-anchor="middle" font-weight="700" fill="#0f172a">Client page  /b/[id]</text><text x="125" y="147" text-anchor="middle" fill="#64748b" font-size="10">answer, approve, delete</text>
+    <rect x="30" y="170" width="190" height="48" rx="8" fill="#e0f2fe" stroke="#0284c7"/><text x="125" y="190" text-anchor="middle" font-weight="700" fill="#075985">Same rules + checks</text><text x="125" y="207" text-anchor="middle" fill="#0369a1" font-size="10">used if the server can't be reached</text>
+    <rect x="30" y="230" width="190" height="48" rx="8" fill="#fff" stroke="#94a3b8"/><text x="125" y="250" text-anchor="middle" font-weight="700" fill="#0f172a">localStorage</text><text x="125" y="267" text-anchor="middle" fill="#64748b" font-size="10">draft, settings, saved terms</text>
+  </g>
+  <rect x="290" y="10" width="300" height="310" rx="12" fill="#0f172a"/>
+  <text x="440" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">Vercel · Next.js 16 API routes</text>
+  <g font-size="10.8" fill="#e2e8f0">
+    <rect x="308" y="50" width="264" height="30" rx="6" fill="#1e293b"/><text x="320" y="70">POST /api/review · /api/merge</text>
+    <rect x="308" y="88" width="264" height="30" rx="6" fill="#1e293b"/><text x="320" y="108">POST /api/briefs (create link)</text>
+    <rect x="308" y="126" width="264" height="30" rx="6" fill="#1e293b"/><text x="320" y="146">GET · DELETE /api/briefs/[id]</text>
+    <rect x="308" y="164" width="264" height="30" rx="6" fill="#1e293b"/><text x="320" y="184">POST /api/briefs/[id]/answers · /approve</text>
+    <rect x="308" y="202" width="264" height="30" rx="6" fill="#1e293b"/><text x="320" y="222">POST /api/scope-check</text>
+    <rect x="308" y="240" width="264" height="30" rx="6" fill="#1e293b"/><text x="320" y="260">GET /api/health</text>
+    <text x="440" y="300" text-anchor="middle" fill="#94a3b8" font-size="10">size limits · Zod validation · rate limit · masking</text>
+  </g>
+  <g font-size="11">
+    <rect x="640" y="30" width="230" height="70" rx="10" fill="#ede9fe" stroke="#7c3aed"/><text x="755" y="58" text-anchor="middle" font-weight="700" fill="#4c1d95">Google Gemini</text><text x="755" y="77" text-anchor="middle" fill="#5b21b6" font-size="10">suggests items · 15 s timeout · 1 retry</text>
+    <rect x="640" y="130" width="230" height="70" rx="10" fill="#dcfce7" stroke="#16a34a"/><text x="755" y="158" text-anchor="middle" font-weight="700" fill="#14532d">Supabase (Postgres)</text><text x="755" y="177" text-anchor="middle" fill="#166534" font-size="10">table briefs · RLS · server key only</text>
+    <rect x="640" y="230" width="230" height="70" rx="10" fill="#fee2e2" stroke="#dc2626"/><text x="755" y="258" text-anchor="middle" font-weight="700" fill="#7f1d1d">Upstash Redis</text><text x="755" y="277" text-anchor="middle" fill="#991b1b" font-size="10">shared rate limit · hashed IP, 2 min</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.5" fill="none" marker-end="url(#d)">
+    <path d="M220,74 L288,74"/><path d="M220,134 L288,134"/><path d="M590,65 L638,65"/><path d="M590,150 L638,165"/><path d="M590,245 L638,265"/>
+  </g>
+</svg>
+<figcaption>Figure 9. Where things run. Every external service is optional: without it, the app falls back instead of breaking.</figcaption>
+</figure>
+
+<table>
+  <thead><tr><th style="width:22%">Layer</th><th>What we used and why</th></tr></thead>
+  <tbody>
+    <tr><td>Frontend</td><td>Next.js 16, React and TypeScript, Tailwind CSS 4. Inter and Space Grotesk fonts. Installable as a PWA with a share target for WhatsApp.</td></tr>
+    <tr><td>Review engine</td><td>Shared TypeScript in <code>lib/</code> that runs the same way in the browser and on the server: rules extractor, quote check, vague-word check, checklist merge, score and question ranking.</td></tr>
+    <tr><td>AI</td><td>Google Gemini through <code>@google/genai</code>, server only. A lint rule stops the page from importing the AI client, and CI checks that no key reaches the browser.</td></tr>
+    <tr><td>Storage</td><td>Supabase Postgres, one <code>briefs</code> table: masked request, review, answers with timestamps, <code>approved_at</code>, <code>expires_at</code>. Row-level security on, no public policy. Without keys, links run in memory for local use.</td></tr>
+    <tr><td>Rate limit</td><td>10 a minute per IP on reviews, answers and other writes, shared across instances through Upstash Redis, with a "try again in N seconds" message. Opening a client link has its own, looser 60 a minute, so status checks never use up the review limit. Falls back to a per-instance limit.</td></tr>
+    <tr><td>Security</td><td>A 30-point audit (<code>docs/security-audit.md</code>). Security headers (HSTS, a Content-Security-Policy, no framing), <code>npm audit</code> at 0, a version check so two answers sent at once can't overwrite each other, and random link IDs checked before any lookup.</td></tr>
+    <tr><td>Hosting and CI</td><td>Vercel, with a preview deploy for every pull request. GitHub Actions runs lint, typecheck, coverage (fails under 90%), build, end-to-end tests and a secret scan on each PR.</td></tr>
+  </tbody>
+</table>
+
+<h3>What the code guarantees</h3>
+<table class="avoid">
+  <thead><tr><th style="width:30%">Guarantee</th><th>How</th></tr></thead>
+  <tbody>
+    <tr><td>Nothing invented is shown as Confirmed</td><td>Every quote is checked word for word against the client's text; a quote that isn't there is downgraded and flagged.</td></tr>
+    <tr><td>The app never stops working because of the AI</td><td>15-second timeout, one retry on a backup model, then the rules. If the server is unreachable, the rules run in the browser.</td></tr>
+    <tr><td>Bad input gets a clear message, not a crash</td><td>10–5,000 characters; body size limits (64 KB, 413 above it); malformed JSON returns 400 without internal details.</td></tr>
+    <tr><td>Client text is stored only with consent</td><td>Only when a link is made, masked first, deleted after 14 days or on request.</td></tr>
+  </tbody>
+</table>
+
+<!-- ============ TESTING ============ -->
+<h2>5. Testing details</h2>
+<p>All results below were run on 19 December 2026 on the final code. Every line can be re-run with the command next to it.</p>
+<table>
+  <thead><tr><th style="width:26%">Kind</th><th style="width:24%">Command</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Unit and integration</td><td><code>npm test</code></td><td>162 tests in 29 files, all passing</td></tr>
+    <tr><td>Coverage of <code>lib/</code></td><td><code>npm run test:coverage</code></td><td>97.7% of lines (CI fails below 90%), 86.7% of branches</td></tr>
+    <tr><td>End-to-end, desktop 1440 px and phone 390 px</td><td><code>npm run test:e2e</code></td><td>22 tests × 2 sizes = 44 runs, passing in CI on every merge to <code>main</code></td></tr>
+    <tr><td>Accessibility</td><td>inside the e2e run</td><td>axe (WCAG 2.1 A/AA) on the review page, client page, scope check and Compare, in both themes: no violations reported</td></tr>
+    <tr><td>Live-site reliability</td><td><code>node eval/live-reliability.mjs</code></td><td>25 of 25 checks passed on the live site, plus double-click, offline and refresh checked by hand</td></tr>
+    <tr><td>Security</td><td><code>docs/security-audit.md</code></td><td>30-point audit: 17 pass, 13 don't apply (no accounts, cookies or uploads). Every gap it found was fixed, except one accepted by design</td></tr>
+    <tr><td>Benchmark (rules / AI)</td><td><code>npm run eval</code>, <code>eval:hybrid</code></td><td>99.7% / 95.0%, 0 invented quotes (section 3)</td></tr>
+    <tr><td>Scope check</td><td><code>npm run eval:scope</code></td><td>90% of messages fully right, 0 invented quotes</td></tr>
+  </tbody>
+</table>
+
+<h3>Main journeys tested end to end</h3>
+<ul>
+  <li>Vague request → score, labels and questions; a software request gets the software checklist.</li>
+  <li>Vague request → client link → client answers on a phone → approves → builder sees Approved, score rises → scope check → link deleted for both sides.</li>
+  <li>Client's reply pasted → brief history shows the change in their words.</li>
+  <li>Questions reordered, edited and copied in each tone; brief exported as text, Markdown and PDF.</li>
+  <li>Refresh → Restore brings the review back; Discard forgets it; a message shared from WhatsApp lands in the box.</li>
+  <li>Saved terms, Compare and Settings (theme, tone, don't save).</li>
+</ul>
+
+<h3>What a judge might try, tried on the live site</h3>
+<p>We ran these against the live link on 19 December, with a script for the API checks and by hand in a browser for the rest.</p>
+<table>
+  <thead><tr><th style="width:34%">Try</th><th>What happened on the live site</th><th style="width:11%">Result</th></tr></thead>
+  <tbody>
+    <tr><td>Empty box, only spaces, a 3-word request</td><td>"Paste at least a sentence of the client's request." Nothing is reviewed</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Over 5,000 characters; malformed JSON</td><td>"Requests are limited to 5,000 characters."; a plain 400 for bad JSON</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Emoji, Hindi script, pasted HTML, a prompt injection</td><td>Normal reviews; every quote is in the text. The injection asked for "budget 1 crore" as Confirmed, and budget came back Missing</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Double-click Review; same text twice</td><td>One request sent; the same labels and score both times</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>More than 10 reviews in a minute</td><td>Refused from the 11th, with the seconds to wait</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>AI or network down mid-review</td><td>"AI is unavailable, so this review used the built-in rules."</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Refresh in the middle of work</td><td>"Your last request is saved in this browser. Restore it"</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Client link deleted, made-up or malformed</td><td>"This link has expired or was deleted." No consent gives a clear message; approving before answering is refused</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Approve twice</td><td>The same approved brief, same approval time, no error</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Scope check on "thanks"</td><td>"No new requests found"; a real change gave one New and one Changed</td><td><span class="tag t-done">Pass</span></td></tr>
+    <tr><td>Merge an unrelated reply; an expired link</td><td>Not tried live. Links last 14 days; in the code an expired link gets the same "expired or deleted" page as a deleted one</td><td><span class="tag t-part">Not tried</span></td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn"><b>Not tested, and why we say so.</b> The live Supabase, Gemini and Redis services are mocked in CI; the AI path is measured separately against the live site. Only Chromium is tested. Phone width is covered by tests and an accessibility scan, but nobody has done a full screen-reader session by hand. <b>The usability test with 5 freelancers (time to first questions, 1–5 rating) was planned but not run in this round;</b> the script is ready in <code>research/kit.md</code>, and it is the first step of our roadmap.</div>
+
+<!-- ============ ROADMAP ============ -->
+<h2>6. Product roadmap</h2>
+<p>We ordered this by evidence, not by what would be fun to build. The first month is about making our own numbers trustworthy. There's no point adding features on top of accuracy figures nobody else has checked.</p>
+
+<figure class="avoid">
+<svg viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg">
+  <line x1="20" y1="60" x2="860" y2="60" stroke="#cbd5e1" stroke-width="3"/>
+  <g font-size="11">
+    <circle cx="110" cy="60" r="9" fill="#0f766e"/><text x="110" y="35" text-anchor="middle" font-weight="700" fill="#0f172a">Month 1</text>
+    <text x="110" y="90" text-anchor="middle" fill="#334155">Independent numbers</text><text x="110" y="106" text-anchor="middle" fill="#64748b" font-size="10">sources, 2nd labeller,</text><text x="110" y="120" text-anchor="middle" fill="#64748b" font-size="10">held-out set, software</text>
+    <circle cx="320" cy="60" r="9" fill="#0f766e"/><text x="320" y="35" text-anchor="middle" font-weight="700" fill="#0f172a">Month 1</text>
+    <text x="320" y="90" text-anchor="middle" fill="#334155">Usability test</text><text x="320" y="106" text-anchor="middle" fill="#64748b" font-size="10">5 freelancers, fix the</text><text x="320" y="120" text-anchor="middle" fill="#64748b" font-size="10">top 3 confusions</text>
+    <circle cx="530" cy="60" r="9" fill="#7c3aed"/><text x="530" y="35" text-anchor="middle" font-weight="700" fill="#0f172a">Months 2–3</text>
+    <text x="530" y="90" text-anchor="middle" fill="#334155">Real-work fit</text><text x="530" y="106" text-anchor="middle" fill="#64748b" font-size="10">notifications, email intake,</text><text x="530" y="120" text-anchor="middle" fill="#64748b" font-size="10">agency checklists</text>
+    <circle cx="760" cy="60" r="9" fill="#d97706"/><text x="760" y="35" text-anchor="middle" font-weight="700" fill="#0f172a">After month 3</text>
+    <text x="760" y="90" text-anchor="middle" fill="#334155">Accounts + pricing test</text><text x="760" y="106" text-anchor="middle" fill="#64748b" font-size="10">free reviews stay free</text>
+  </g>
+</svg>
+</figure>
+
+<table>
+  <thead><tr><th style="width:4%">#</th><th style="width:30%">What</th><th>Why it's next</th><th style="width:28%">How we'll know it worked</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Source every benchmark request</td><td>Today none of the 30 has a recorded link or permission note.</td><td><code>npm run eval</code> shows "Sources cited: 30/30".</td></tr>
+    <tr><td>2</td><td>Second labeller for both test sets</td><td>Each set has one labeller; for the scope check, that person also wrote the code.</td><td>Agreement and Cohen's kappa published; disagreements settled by a third person.</td></tr>
+    <tr><td>3</td><td>Held-out set: 20 requests, 15 follow-ups</td><td>Our Hinglish rules were tuned on the same messages we report on.</td><td>Reported as its own group, with no rule changes before the report.</td></tr>
+    <tr><td>4</td><td>Software requests in the benchmark</td><td>The software checklist hasn't been measured on real requests.</td><td>Results under "Type: software" for at least 10 requests.</td></tr>
+    <tr><td>5</td><td>Usability test with 5 freelancers</td><td>Promised since Round 1, not yet run.</td><td>Time to first questions and a 1–5 rating for each person; top 3 confusions fixed and re-tested.</td></tr>
+    <tr><td>6</td><td>Client-link notifications</td><td>Today the builder's page has to stay open and checks every 15 seconds.</td><td>The builder hears about an answer within a minute without the page open.</td></tr>
+    <tr><td>7</td><td>Faster intake from email and marketplaces</td><td>Copy-paste is the slowest step; WhatsApp is already covered.</td><td>Time from message to review, measured in the usability test.</td></tr>
+    <tr><td>8</td><td>Agency use: shared checklists and question wording</td><td>Agencies ask the same questions on every project.</td><td>Two agencies use it for a month.</td></tr>
+    <tr><td>9</td><td>More project types with a measured classifier</td><td>A "website with a booking system" is really software; keyword counts miss that.</td><td>Project-type accuracy published on a labelled set.</td></tr>
+    <tr><td>10</td><td>Accounts and saved briefs, then a pricing test</td><td>Briefs live in one browser today.</td><td>Free for single reviews; paid for saved briefs and teams. Success: 5% of weekly link creators try the paid plan.</td></tr>
+  </tbody>
+</table>
+
+<!-- ============ TEAM ============ -->
+<h2>7. Team: roles and what each person built</h2>
+<p>The table below is based on the repository's history (commits and pull requests on <code>main</code>) and on the roles in our Round 3 plan. Where a member's work happened outside the repository, they describe it in their own words.</p>
+<table>
+  <thead><tr><th style="width:20%">Member</th><th style="width:18%">Role</th><th>What they built or did</th></tr></thead>
+  <tbody>
+    <tr><td><b>Jeevan M</b><br><span class="small">Team lead</span></td><td>UI/UX, research, integration</td><td>Planned Round 3 and kept the task board. Built most of the Round 3 code with an AI coding assistant (see disclosure): the client link from storage to client page, the scope-change check and its test set, the benchmark tooling and Hinglish rules, the new interface, Compare, brief history and saved terms. Wrote the labelling guide, the documentation and this document.</td></tr>
+    <tr><td><b>Thejas Bhat</b></td><td>AI / ML</td><td>Built the rules extractor and the LLM extractor and moved the project to Gemini in Round 2. In Round 3, added the tests for the five Hinglish vague words.</td></tr>
+    <tr><td><b>Manish Deshpande</b></td><td>Backend</td><td>Built the review schema, the verification checks, the Clarity Score, email and phone masking, the LLM client with fallback, the Supabase connection and the rate limiter in Round 2. In Round 3, labelled the 30-request benchmark and added Hinglish slang to the vague-word list (PR #79). Reviewed and merged five of the team's pull requests over both rounds.</td></tr>
+    <tr><td><b>Shrikrishna Hegde</b></td><td>Frontend</td><td>Built the first full frontend in Round 2: item editing, evidence highlights, the answer-merge screen, themes, responsive layout from 320 px to 1920 px, and rate-limit messages. In Round 3, built the client-link polling, the scope-check screen and a round of usability fixes.</td></tr>
+    <tr><td><b>Hunain Baig M</b></td><td>Database and DevOps</td><td>Responsible for the database and deployment side of Round 3: the Supabase <code>briefs</code> table, link expiry and deletion, Vercel deploys and environment variables, and the README setup and <code>.env.example</code>.</td></tr>
+    <tr><td><b>Megharaj HM</b></td><td>System design, testing, integration</td><td>Responsible for testing in Round 3: the end-to-end journeys, the scope-check test set, the benchmark harness and the final regression run. Reviewed and merged the architecture-diagram pull request (#21).</td></tr>
+  </tbody>
+</table>
+
+<!-- ============ DISCLOSURE ============ -->
+<h2>8. Tools, AI and templates used (disclosure)</h2>
+<ul>
+  <li><b>Claude Code (Anthropic), AI coding assistant.</b> Used by Jeevan throughout. Of the 35 non-merge commits since our Round 3 plan, 30 carry a Claude Code co-author line. It wrote most of the Round 3 code, tests and documentation, took the screenshots in this document and helped draft it. The team reviewed its work, and everything passes CI.</li>
+  <li><b>GitHub Copilot.</b> Pull request #80, which fixed a failing CI job, was opened from a <code>copilot/</code> branch by GitHub Copilot.</li>
+  <li><b>Google Gemini</b> is the AI model inside the product (<code>gemini-3.5-flash-lite</code> on the live site, with a backup model).</li>
+  <li><b>Other AI tools used by teammates:</b> OpenAI Codex, Google Antigravity and Claude (Anthropic), plus a few other AI assistants for smaller tasks such as debugging, research and drafting. Everything they produced went through the same pull requests and CI as the rest of the code.</li>
+  <li><b>Earlier code and templates:</b> everything in the repository was written during the event window; the Round 2 disclosure (an agent-workspace template added and then removed, and a code-map tool's output) still applies and is in <code>submission/round2.md</code>.</li>
+  <li><b>Open-source libraries:</b> Next.js, React, Tailwind CSS, Zod, Vitest, Playwright, axe-core, Google Gen AI SDK, Supabase and Upstash clients, Lucide icon shapes (ISC). Fonts under the SIL Open Font License.</li>
+</ul>
+
+<h2>9. Known limits, declared</h2>
+<ul>
+  <li>Benchmark and scope-check figures are self-checks (one labeller, set used for tuning, no recorded sources).</li>
+  <li>The usability test with freelancers wasn't run this round.</li>
+  <li>Anyone with a client link can approve or delete it. That is how the client approves without a login; a separate owner link for deleting is on the list.</li>
+  <li>Project type is guessed from keyword counts; the user can switch it.</li>
+  <li>Judges on one shared network share the 10-a-minute review limit.</li>
+</ul>
+
+</body>
+</html>
