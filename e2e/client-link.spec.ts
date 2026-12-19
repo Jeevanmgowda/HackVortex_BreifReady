@@ -32,6 +32,10 @@ test("a vague request becomes an approved brief through the client's link", asyn
 
   const approve = client.getByTestId("approve-button");
   await expect(approve).toBeDisabled();
+  await expect(client.getByTestId("questions-left")).toContainText(/^\d+ of \d+ questions left$/);
+  // The builder can nudge a quiet client on WhatsApp with the same link.
+  await page.getByTestId("check-link").click();
+  await expect(page.getByTestId("reminder-link")).toHaveAttribute("href", /still%20open/);
   // At most 8 questions show at once, so answering can take two rounds.
   for (let round = 0; round < 3 && (await approve.isDisabled()); round++) {
     const boxes = client.getByTestId("client-questions").locator("textarea");

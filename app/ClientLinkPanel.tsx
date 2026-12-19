@@ -36,6 +36,14 @@ function storeLink(link: SavedLink | null) {
 export const whatsappHref = (url: string) =>
   `https://wa.me/?text=${encodeURIComponent(`Hi! I've put your project brief together. Please answer the few open questions and approve it here, so we both work from the same plan: ${url}`)}`;
 
+// A nudge when the client goes quiet: how many questions are still open, and the same link.
+export const reminderHref = (url: string, left: number) =>
+  `https://wa.me/?text=${encodeURIComponent(
+    left > 0
+      ? `Hi! A quick reminder: ${left} ${left === 1 ? "question is" : "questions are"} still open on your project brief. It takes a couple of minutes: ${url}`
+      : `Hi! All your answers are in, thank you. Please take a last look and approve the brief here: ${url}`,
+  )}`;
+
 const date = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -327,6 +335,17 @@ export function ClientLinkPanel({
                 </ol>
               )}
             </div>
+          )}
+          {status && !status.approvedAt && (
+            <a
+              data-testid="reminder-link"
+              href={reminderHref(link.url, status.questions.filter((q) => !q.answered).length)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-sm font-semibold text-link underline"
+            >
+              Send a reminder on WhatsApp ({status.questions.filter((q) => !q.answered).length} left)
+            </a>
           )}
           {status?.approvedAt && (
             <a data-testid="approved-brief-link" href={link.url} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-link underline">
