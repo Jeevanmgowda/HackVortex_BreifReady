@@ -81,10 +81,20 @@ body {
     radial-gradient(900px 480px at 10% -10%, rgb(139 92 246 / 0.14) 0%, transparent 60%),
     radial-gradient(800px 420px at 100% 0%, rgb(34 211 238 / 0.07) 0%, transparent 55%),
     var(--color-canvas);
+  /* Glows sit at the top of the screen once, instead of repeating down long pages */
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: var(--color-ink);
 }
 
 h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* The landing page's one entrance sequence; reduced motion turns it off (see below), leaving everything visible. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes ring { from { stroke-dashoffset: var(--ring-from); } }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 ::selection { background: rgb(139 92 246 / 0.45); color: #fff; }
 

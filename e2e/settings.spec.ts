@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 });
 
 test("settings switch the theme, set the default tone and stop saving the request", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/workspace");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   await page.getByTestId("settings-button").click();

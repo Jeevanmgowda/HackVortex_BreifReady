@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }, testInfo) => {
   // The API allows 10 reviews a minute per client; give each test its own address so the suite never hits it.
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 });

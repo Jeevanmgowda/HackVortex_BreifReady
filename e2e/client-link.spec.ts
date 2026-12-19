@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 test("a vague request becomes an approved brief through the client's link", async ({ page, context }, testInfo) => {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `e2e-${testInfo.testId}` });
-  await page.goto("/");
+  await page.goto("/workspace");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 
