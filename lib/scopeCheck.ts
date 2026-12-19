@@ -29,6 +29,11 @@ const ADD_RE = /\b(?:add|also|include|extra|another|bhi|chahiye|(?:\d+|one|two|t
 const ASK_RE = /\b(?:add|include|need|want|can you|could you|please|make|chahiye|karna hai|lagana|banana)\b/i;
 const CHANGE_RE =/\b(?:instead|change|push|move|shift|extend|postpone|prepone|reduce|increase|kam|zyada|badha\w*|aage)\b/i;
 const NO_CHANGE_RE = /\b(?:no|not|koi|without)\s+(?:\w+\s+)?changes?\b/i;
+// A time span, so "push it 2 weeks" and "2 hafte aage" are deadline changes. Dates are found by values().
+const SPAN_RE = /\b\d+\s*(?:days?|weeks?|months?|din|hafte|mahine)\b/i;
+
+/** "Move it to 30 January": a change that names a date or a time span is about the deadline. */
+const isDateChange = (s: string) => CHANGE_RE.test(s) && (SPAN_RE.test(s) || [...values(s)].some((v) => v.startsWith("m")));
 
 /** Numbers and months in a quote, so "Rs 25,000" equals "25k" and "two rounds" equals "2 rounds". */
 export function values(quote: string): Set<string> {
@@ -120,6 +125,12 @@ export function checkScope(confirmed: { field: Field; quote: string }[], message
   }
   for (const s of sentences(message)) {
     if (found.some((it) => s.includes(it.quote!) || it.quote!.includes(s)) || NO_CHANGE_RE.test(s)) continue;
+    if (isDateChange(s)) {
+      // The rules miss "deadline to 30 January", so compare the sentence with the agreed deadline here.
+      const kind = judge("deadline", s, agreed.get("deadline"));
+      if (kind) flags.push({ field: "deadline", title: title("deadline"), kind, quote: s, agreed: agreed.get("deadline") ?? null });
+      continue;
+    }
     const kind: ScopeKind | null = CHANGE_RE.test(s) ? "changed" : (ADD_RE.test(s) || /\btoo\b/i.test(s)) && ASK_RE.test(s) ? "new" : null;
     if (kind) flags.push({ field: "other", title: title("other"), kind, quote: s, agreed: null });
   }
