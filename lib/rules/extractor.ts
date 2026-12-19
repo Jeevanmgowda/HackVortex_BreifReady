@@ -13,6 +13,9 @@ const DATE = `(?:\\d{1,2}(?:st|nd|rd|th)?\\s+${M}\\b|${M}\\s+\\d{1,2}(?:st|nd|rd
 const NUM = "\\b\\d[\\d,]{0,14}(?:\\.\\d{1,2})?(?:\\s?k\\b)?";
 const AMOUNT = `${NUM}(?:\\s?(?:-|to)\\s?(?:rs\\.?|₹|\\$)?\\s?${NUM})?`;
 const r = (s: string) => new RegExp(s, "i");
+// Hinglish counts and time words: "2 hafte mein", "do mahine tak", "10 din ke andar".
+const HN = "(?:\\d+|ek|do|teen|char|chaar|paanch|one|two|three|four|five)";
+const HN_UNIT = "(?:din|dino|days?|hafte|hafton|weeks?|mahine|mahino|months?)";
 const isContentDeliveryClause = (clause: string) =>
   /\b(?:photos?|images?|pictures?|text|copy|content|menu|logo|assets?|materials?|files?)\b/i.test(clause) &&
   !/\b(?:website|site|landing page|web ?app|launch|live|go live)\b/i.test(clause);
@@ -42,10 +45,16 @@ const RULES: Rule[] = [
   { field: "deadline", re: r(`\\b(?:live by|ready by|deadline:?|launch date:?|must be live by)\\s+${DATE}`), label: "confirmed", scope: "match", reason: "The client gives a date." },
   { field: "deadline", re: r("\\b(?:within|in|timeline:?)\\s+\\d+\\s+(?:days?|weeks?|months?)\\b"), label: "confirmed", scope: "match", reason: "The client gives a time limit." },
   { field: "deadline", re: r(`\\b(?:by|before|on)\\s+${DATE}`), label: "confirmed", scope: "match", reason: "The client gives a date.", when: (clause) => !isContentDeliveryClause(clause) },
+  // Hinglish: "15 August tak", "15 tareekh tak", "next week tak", "kal tak", "2 hafte mein".
+  { field: "deadline", re: r(`\\b(?:${DATE}|\\d{1,2}\\s+(?:tareekh|tarikh|tarik))\\s+tak\\b`), label: "confirmed", scope: "match", reason: "The client gives a date.", when: (clause) => !isContentDeliveryClause(clause) },
+  { field: "deadline", re: r("\\b(?:(?:next|agle|is|iss)\\s+(?:week|hafte|month|mahine)(?:\\s+ke\\s+end)?|month\\s+end|kal|parso)\\s+tak\\b"), label: "confirmed", scope: "match", reason: "The client gives a time limit." },
+  { field: "deadline", re: r(`\\b${HN}\\s+${HN_UNIT}\\s+(?:mein|me|main|ke\\s+andar|tak)\\b`), label: "confirmed", scope: "match", reason: "The client gives a time limit." },
 
   { field: "budget", re: r(`\\bbudget\\b[^.!?\\n\\d]{0,20}(?:rs\\.?\\s?|₹|\\$)?${AMOUNT}(?:\\s?(?:rupees|inr|usd))?`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
   { field: "budget", re: r(`(?:rs\\.?|₹|inr|\\$|usd)\\s?${AMOUNT}`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
-  { field: "budget", re: r(`${AMOUNT}\\s?(?:rupees|inr|usd|dollars)\\b`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
+  { field: "budget", re: r(`${AMOUNT}\\s?(?:rupees|rupaye|rupay|rupaiye|inr|usd|dollars)\\b`), label: "confirmed", scope: "match", reason: "The client gives an amount." },
+  // Hinglish amounts: "20 hazar", "1.5 lakh".
+  { field: "budget", re: r("\\b\\d+(?:\\.\\d+)?\\s?(?:hazaar|hazar|hajar|lakh|lakhs|lac)\\b(?:\\s?(?:rupees|rupaye|rupay|rs))?"), label: "confirmed", scope: "match", reason: "The client gives an amount." },
 
   { field: "budget", re: r("\\bbudget\\b[^.!?\\n\\d]{0,20}\\b(?:flexible|open|negotiable|not fixed|tbd)\\b|\\b(?:flexible|open|negotiable)\\s+budget\\b"), label: "unclear", scope: "match", reason: "Budget is mentioned but no amount is given." },
 
