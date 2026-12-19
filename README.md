@@ -2,7 +2,37 @@
 
 Paste a vague client message and BriefReady shows what the client actually said, what is vague and what is missing, quoting the client's exact words. It then drafts a brief, a checklist, a Clarity Score and the questions to send. It never fills in a detail the client didn't give.
 
-**Live:** https://hack-vortex-breif-ready.vercel.app/ · Click **Try a sample → Very vague**, then **Review request**.
+**Live:** https://hack-vortex-breif-ready.vercel.app/. No sign-in. Click **Review the vague one** to see a full review.
+
+## Features
+
+**Review a request**
+- Paste a client message, tap a sample card, or share one from WhatsApp (see below). The text box has a character counter and a Clear button.
+- Each of 10 checklist fields comes back Confirmed, Unclear or Missing, with the client's exact words. Separate checklists for websites and for software or web apps.
+- The Clarity Score (0 to 100) is shown as a ring with a band: Not ready to quote, Needs answers, or Ready to quote.
+- Quotes are highlighted in the original message. Hover a card to find its quote.
+- Requirement cards expand to show the reason and the question to ask. You can edit, delete, accept or add an item.
+- Reads Indian English and Hinglish: deadlines like "next week tak" and "2 hafte mein", amounts like "20 hazar" and "1.5 lakh", and vague words like "jaldi", "sasta" and "ekdum simple".
+- Works without an AI key: if Gemini is down or slow, the built-in rules give the same kind of result, and the page says so.
+
+**Ask the client**
+- Questions ranked by impact (missing fields first), each marked High, Medium or Low. Reorder, edit, copy or remove a question, or restore the originals.
+- Three message tones: Friendly, Formal and WhatsApp.
+- Paste the client's reply and the brief updates, using the client's own words.
+- **Client link:** the client answers one question per card on their own page, then approves the brief. Links expire after 14 days, and either side can delete the brief.
+- Share the link on WhatsApp in one tap.
+
+**After approval**
+- **Scope check:** paste the client's next message and BriefReady flags each new or changed request, quoting the client, then drafts a change request.
+
+**Export**
+- Copy the brief, questions or checklist. Download Markdown, or save the brief as a PDF.
+
+**Settings and privacy**
+- Dark, light or match-device theme, default message tone, and whether to keep the last request in this browser. One button clears everything saved on the device.
+- Emails and phone numbers are masked before the text reaches the AI. Client text is not logged.
+- Installs as an app. On Android, share a WhatsApp message to BriefReady and it opens with the text filled in. The message is sent in the request body, never in the URL.
+- Keyboard and screen-reader friendly. The end-to-end tests run an accessibility scan in both themes.
 
 ## Run it locally
 
@@ -39,8 +69,8 @@ All are optional. Put them in `.env.local`, which git ignores.
 | `npm run typecheck` | TypeScript |
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run test:coverage` | The same, with line coverage of `lib/` (CI fails below 90%) |
-| `npx playwright install chromium`, then `npm run test:e2e` | End-to-end tests at desktop and phone sizes, with an axe accessibility scan. Starts its own server on port 3100 with the AI turned off |
-| `npm run eval` | Rules engine accuracy on the 12 labelled requests in `eval/corpus/` |
+| `npx playwright install chromium`, then `npm run test:e2e` | End-to-end tests at desktop and phone sizes, with an axe accessibility scan. Starts its own server on port 3100 (set `E2E_PORT` to change it) with the AI turned off |
+| `npm run eval` | Rules engine accuracy on the 12 synthetic requests and on the 30-request benchmark (`eval/corpus/real.json`), by writing style. Results and limits in [eval/benchmark.md](eval/benchmark.md) |
 | `npm run eval:scope` | Scope-change check on 30 labelled follow-up messages (`eval/corpus/scope.json`); results in `eval/scope-latest.md` |
 | `npm run eval:hybrid` | AI-path accuracy against the live site; `BASE_URL=http://localhost:3000 npm run eval:hybrid` runs it against your local server |
 
@@ -76,6 +106,17 @@ The app also has `GET /api/health`, which reports whether the app and the AI are
 | `supabase/` | Database schema |
 | `docs/` | Architecture, phase gates and the Round 3 plan |
 | `submission/` | Hackathon submission text |
+
+## Roadmap
+
+Next, in order:
+
+1. **Make the benchmark independent.** Give every request in `eval/corpus/real.json` a source (a link, or "shared with permission"), have a second person label all 30, and record where they agree. Add 20 new requests, including Hinglish ones not used for tuning, and report them separately. Run the AI path (`eval:hybrid`) on the same set.
+2. **Software requests in the benchmark.** All 30 current entries are websites. Add software and web-app requests, and report results by project type.
+3. **More Hinglish and Indian-English phrasing.** Add the phrases the benchmark misses to the rules and vague-word list, re-running the benchmark each time.
+4. **Brief history.** After the client answers, show what changed, for example Missing becoming Confirmed, with the client's words.
+5. **Works offline.** Once installed, the rules engine runs without a connection.
+6. **Accounts, after the hackathon.** Save briefs across devices. The app stays usable without sign-in.
 
 ## Team
 
