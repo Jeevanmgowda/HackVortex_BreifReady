@@ -97,4 +97,11 @@ describe("changeRequest", () => {
     expect(formal).toMatch(/^Thank you for your message\. The following requests are outside the scope/);
     expect(formal.endsWith("Kind regards")).toBe(true);
   });
+
+  it("has a short WhatsApp wording that still quotes the client", () => {
+    const short = changeRequest(flags, "whatsapp");
+    expect(short).toMatch(/^Hi! Got your message\./);
+    expect(short).toContain('"Can you add UPI payments"');
+    expect(short.length).toBeLessThan(changeRequest(flags, "friendly").length);
+  });
 });
