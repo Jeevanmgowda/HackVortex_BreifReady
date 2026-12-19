@@ -11,8 +11,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/briefs/[id]
     if (!canApprove(brief)) return fail(409, "unanswered", "Answer every question before approving the brief.");
 
     const update = { review: brief.review, answers: brief.answers, approvedAt: new Date().toISOString() };
-    await updateBrief(brief.id, update);
-    return Response.json(publicView({ ...brief, ...update }));
+    // Approve only what the client saw: if an answer arrived in between, they check it first.
+    if (!(await updateBrief(brief.id, update, brief.version))) {
+      return fail(409, "busy", "The brief just changed. Check the answers, then approve again.");
+    }
+    return Response.json(publicView({ ...brief, ...update, version: brief.version + 1 }));
   } catch (err) {
     return internal("POST /api/briefs/[id]/approve", err);
   }

@@ -1,12 +1,11 @@
 import { publicView } from "@/lib/briefLink";
-import { internal, openBrief } from "@/lib/briefRoutes";
+import { internal, openBrief, READ_LIMIT } from "@/lib/briefRoutes";
 import { deleteBrief } from "@/lib/supabase/server";
 
 /** The client's view of a brief: open questions, answers so far and approval. 404 once expired or deleted. */
 export async function GET(request: Request, ctx: RouteContext<"/api/briefs/[id]">) {
   try {
-    // Not rate limited: the builder's status check and the client page both read it often.
-    const brief = await openBrief(request, (await ctx.params).id, false);
+    const brief = await openBrief(request, (await ctx.params).id, READ_LIMIT);
     if (brief instanceof Response) return brief;
     return Response.json(publicView(brief), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

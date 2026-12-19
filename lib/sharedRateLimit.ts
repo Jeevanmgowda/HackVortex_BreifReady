@@ -2,7 +2,7 @@
 // Without Upstash keys, or if Redis fails, it falls back to the per-instance limit in lib/rateLimit.ts.
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { checkRateLimit, memoryLimit, memoryRemaining } from "./rateLimit";
+import { checkRateLimit, memoryLimit, memoryRemaining, type RateBucket } from "./rateLimit";
 
 const LIMIT = 10;
 const WINDOW_S = 60;
@@ -19,13 +19,13 @@ async function hashIp(ip: string): Promise<string> {
 }
 
 /** Returns null when allowed, otherwise the seconds to wait (for `Retry-After`). */
-export async function limitRequest(request: Request, now = Date.now()): Promise<number | null> {
+export async function limitRequest(request: Request, now = Date.now(), bucket?: RateBucket): Promise<number | null> {
   const { url, token } = env();
-  if (!url || !token) return checkRateLimit(request, now);
+  if (!url || !token) return checkRateLimit(request, now, bucket);
   try {
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
     const window = Math.floor(now / 1000 / WINDOW_S);
-    const key = `rl:${await hashIp(ip)}:${window}`;
+    const key = `rl:${bucket ? `${bucket.name}:` : ""}${await hashIp(ip)}:${window}`;
     // Fixed one-minute window: count this request, and let the key expire with the window.
     const res = await fetch(`${url}/pipeline`, {
       method: "POST",
@@ -36,11 +36,11 @@ export async function limitRequest(request: Request, now = Date.now()): Promise<
     if (!res.ok) throw new Error(String(res.status));
     const [{ result: count }] = (await res.json()) as [{ result: number }, unknown];
     if (typeof count !== "number") throw new Error("bad reply");
-    if (count <= LIMIT) return null;
+    if (count <= (bucket?.limit ?? LIMIT)) return null;
     return Math.max(1, (window + 1) * WINDOW_S - Math.floor(now / 1000));
   } catch {
     // Redis down or slow: keep serving, with the per-instance limit.
-    return checkRateLimit(request, now);
+    return checkRateLimit(request, now, bucket);
   }
 }
 

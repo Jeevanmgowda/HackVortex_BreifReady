@@ -76,6 +76,17 @@ describe("client link routes", () => {
     expect((await answersPost(req(`${path}/answers`, "POST", { answers }), ctx(id))).status).toBe(409);
   });
 
+  it("keeps both answers when two arrive at the same moment", async () => {
+    const { id, path } = await createLink();
+    const [a, b] = await Promise.all([
+      answersPost(req(`${path}/answers`, "POST", { answers: [{ field: "budget", answer: "15000 rupees" }] }), ctx(id)),
+      answersPost(req(`${path}/answers`, "POST", { answers: [{ field: "pages", answer: "Home, Services and Contact" }] }), ctx(id)),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const view = (await (await briefGet(req(path, "GET"), ctx(id))).json()) as PublicBrief;
+    expect(view.answers.map((x) => x.field).sort()).toEqual(["budget", "pages"]);
+  });
+
   it("rejects long answers and redacts phone numbers in stored answers", async () => {
     const { id, path } = await createLink();
     const long = await answersPost(req(`${path}/answers`, "POST", { answers: [{ field: "budget", answer: "x".repeat(501) }] }), ctx(id));
