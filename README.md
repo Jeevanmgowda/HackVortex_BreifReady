@@ -1,8 +1,14 @@
 # BriefReady
 
-Paste a vague client message and BriefReady shows what the client actually said, what is vague and what is missing, quoting the client's exact words. It then drafts a brief, a checklist, a Clarity Score and the questions to send. It never fills in a detail the client didn't give.
+Turn a client message into a brief you can check against the original wording. BriefReady quotes the evidence for each requirement and flags details that still need an answer.
 
-**Live:** https://hack-vortex-breif-ready.vercel.app/. No sign-in. Click **Review the vague one** to see a full review.
+[Try BriefReady](https://hack-vortex-breif-ready.vercel.app/) · [Local setup](#run-it-locally) · [Meet the team](#team) · [Send feedback](https://github.com/Jeevanmgowda/HackVortex_BreifReady/issues)
+
+## Try a sample
+
+Choose **Review the vague one** without signing in. Compare the highlighted phrases with the checklist, then open the follow-up questions. For example, “I need a website soon” names the deliverable but leaves the deadline open. Ask for a date before adding one to the brief.
+
+The app can run locally with the built-in rules engine and no API keys. With Gemini configured, it checks proposed answers against the original message. Use fictional requests in public issue reports.
 
 ## Features
 
