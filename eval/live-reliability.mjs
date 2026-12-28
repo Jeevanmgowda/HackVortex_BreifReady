@@ -1,6 +1,6 @@
 // Reliability checklist against a running site: `node eval/live-reliability.mjs [baseUrl]` (default: the live site).
 // Paced to stay under 10 requests a minute, then a final burst tests the limit. Creates one client link and deletes it.
-const BASE = process.argv[2] ?? "https://hack-vortex-breif-ready.vercel.app";
+const BASE = process.argv[2] ?? "https://briefready-hnjr.onrender.com";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rows = [];
 async function call(method, path, body, raw) {

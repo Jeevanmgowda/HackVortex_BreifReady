@@ -2,7 +2,7 @@
 
 Turn a client message into a brief you can check against the original wording. BriefReady quotes the evidence for each requirement and flags details that still need an answer.
 
-[Try BriefReady](https://hack-vortex-breif-ready.vercel.app/) · [Local setup](#run-it-locally) · [Meet the team](#team) · [Send feedback](https://github.com/Jeevanmgowda/HackVortex_BreifReady/issues)
+[Try BriefReady](https://briefready-hnjr.onrender.com/) · [Local setup](#run-it-locally) · [Meet the team](#team) · [Send feedback](https://github.com/Jeevanmgowda/HackVortex_BreifReady/issues)
 
 ## Try a sample
 

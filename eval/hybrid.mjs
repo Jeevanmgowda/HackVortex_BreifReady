@@ -5,7 +5,7 @@
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const BASE = process.env.BASE_URL ?? "https://hack-vortex-breif-ready.vercel.app";
+const BASE = process.env.BASE_URL ?? "https://briefready-hnjr.onrender.com";
 const NAME = process.env.CORPUS === "real" ? "real" : "synthetic";
 const corpus = JSON.parse(readFileSync(new URL(`./corpus/${NAME}.json`, import.meta.url), "utf8"));
 const OUT = NAME === "real" ? "./hybrid-real-latest.md" : "./hybrid-latest.md";
