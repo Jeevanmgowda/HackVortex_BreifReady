@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Health check
         run: |
-          url=https://hack-vortex-breif-ready.vercel.app/api/health
+          url=https://briefready-hnjr.onrender.com/api/health
           body=$(curl -fsS --max-time 20 --retry 2 --retry-delay 10 "$url")
           echo "$body"
           # ok:false means the site is down; llm:false means the Gemini key is missing, so reviews fall back to rules.
